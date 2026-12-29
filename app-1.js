@@ -1,0 +1,145 @@
+﻿// js/app-1.js
+const App = {
+  currentTab: 'cashier',
+  optimizerOffers: [],
+
+  init() {
+    Storage.init();
+    this.bindNavigation();
+    this.renderCashierTab();
+    this.renderCardsTab();
+    this.renderOptimizerTab();
+    this.renderShopsTab();
+    this.renderRulesTab();
+  },
+
+  bindNavigation() {
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-tab');
+        this.switchTab(tab);
+      });
+    });
+  },
+
+  switchTab(tabName) {
+    this.currentTab = tabName;
+    document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+    const activeSec = document.getElementById(`tab-${tabName}`);
+    if (activeSec) activeSec.classList.remove('hidden');
+
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      if (btn.getAttribute('data-tab') === tabName) {
+        btn.classList.add('text-blue-600', 'font-bold');
+        btn.classList.remove('text-gray-500');
+      } else {
+        btn.classList.remove('text-blue-600', 'font-bold');
+        btn.classList.add('text-gray-500');
+      }
+    });
+
+    if (tabName === 'cashier') this.renderCashierTab();
+    if (tabName === 'cards') this.renderCardsTab();
+    if (tabName === 'shops') this.renderShopsTab();
+    if (tabName === 'rules') this.renderRulesTab();
+  },
+
+  renderCashierTab() {
+    const favContainer = document.getElementById('favorite-shops-grid');
+    const shops = Storage.getShops().filter(s => s.favorite);
+
+    favContainer.innerHTML = shops.map(shop => {
+      const res = Matcher.findBestCards(shop.name);
+      const best = res.matches[0];
+      const badge = best
+        ? `<span class="px-2 py-0.5 rounded text-xs font-bold" style="background:${best.color};color:${best.textColor}">${best.bankName} ${best.percent}%</span>`
+        : `<span class="px-2 py-0.5 rounded text-xs bg-gray-200 text-gray-600">Базовый 1%</span>`;
+
+      return `
+        <button onclick="App.triggerCashierQuery('${shop.name.replace(/'/g, "\\'")}')"
+          class="p-3 bg-white rounded-xl shadow-sm border border-gray-100 text-left flex flex-col justify-between active:scale-95 transition">
+          <div class="font-semibold text-gray-800 text-sm truncate w-full">${shop.name}</div>
+          <div class="mt-2 flex items-center justify-between w-full">
+            ${badge}
+            <span class="text-[10px] text-gray-400">MCC ${shop.mcc}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+  },
+
+  triggerCashierQuery(queryText) {
+    const input = document.getElementById('cashier-search-input');
+    input.value = queryText;
+    const result = Matcher.findBestCards(queryText);
+    const resultBox = document.getElementById('cashier-result-card');
+
+    if (!result.shop) {
+      resultBox.style.backgroundColor = '#F3F4F6';
+      resultBox.style.color = '#1F2937';
+      resultBox.innerHTML = `
+        <div class="text-center py-4">
+          <div class="text-lg font-bold">Магазин «${queryText}» не найден</div>
+          <p class="text-sm opacity-75 mt-1">Добавьте его во вкладке «Магазины» с нужным МСС-кодом.</p>
+        </div>
+      `;
+      resultBox.classList.remove('hidden');
+      return;
+    }
+
+    if (result.matches.length === 0) {
+      resultBox.style.backgroundColor = '#1E293B';
+      resultBox.style.color = '#FFFFFF';
+      resultBox.innerHTML = `
+        <div class="text-center py-4">
+          <div class="text-xs uppercase opacity-75">${result.shop.name} • MCC ${result.shop.mcc}</div>
+          <div class="text-2xl font-extrabold mt-1">Повышенного кэшбэка нет</div>
+          <div class="text-sm opacity-80 mt-1">Платите картой с базовым кэшбэком</div>
+        </div>
+      `;
+      resultBox.classList.remove('hidden');
+      return;
+    }
+
+    const best = result.matches[0];
+    const others = result.matches.slice(1);
+
+    resultBox.style.backgroundColor = best.color;
+    resultBox.style.color = best.textColor;
+    resultBox.innerHTML = `
+      <div class="py-2">
+        <div class="flex justify-between items-center text-xs uppercase opacity-80">
+          <span>${result.shop.name} (MCC ${best.mcc})</span>
+          <span>${best.category}</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div class="text-3xl font-black">${best.bankName}</div>
+          <div class="text-4xl font-black">${best.percent}%</div>
+        </div>
+        ${others.length > 0 ? `
+          <div class="mt-3 pt-2 border-t border-black/15 text-xs flex flex-wrap gap-2">
+            <span class="opacity-75">Запасные:</span>
+            ${others.map(o => `<span class="font-semibold">${o.bankName} (${o.percent}%)</span>`).join(' • ')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+    resultBox.classList.remove('hidden');
+  },
+
+  startVoiceCashier() {
+    const btn = document.getElementById('voice-btn');
+    const status = document.getElementById('voice-status');
+    btn.classList.add('animate-pulse', 'ring-4', 'ring-red-300');
+    status.textContent = 'Слушаю... Назовите магазин';
+
+    VoiceSearch.start(
+      (text) => {
+        status.textContent = `Распознано: «${text}»`;
+        this.triggerCashierQuery(text);
+      },
+      (err) => { status.textContent = `Ошибка: ${err}`; },
+      () => { btn.classList.remove('animate-pulse', 'ring-4', 'ring-red-300'); }
+    );
+  }
+};
