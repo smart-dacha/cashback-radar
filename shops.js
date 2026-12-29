@@ -1,0 +1,28 @@
+// data/shops.js
+const DEFAULT_SHOPS = [
+  { id: 'pyaterochka', name: 'Пятёрочка', aliases: ['пятерка', 'пятерочка'], mcc: '5411', favorite: true },
+  { id: 'magnit', name: 'Магнит', aliases: ['магнит у дома', 'магнит семейный'], mcc: '5411', favorite: true },
+  { id: 'vkusvill', name: 'ВкусВилл', aliases: ['вкус вилл', 'вкусвил'], mcc: '5411', favorite: true },
+  { id: 'perekrestok', name: 'Перекрёсток', aliases: ['перекресток'], mcc: '5411', favorite: false },
+  { id: 'lenta', name: 'Лента', aliases: ['гипер ленте', 'лента'], mcc: '5411', favorite: false },
+  { id: 'kb', name: 'Красное & Белое', aliases: ['кб', 'красное и белое'], mcc: '5499', favorite: false },
+  { id: 'vkusno', name: 'Вкусно — и точка', aliases: ['вкусно и точка', 'мак', 'макдональдс'], mcc: '5814', favorite: true },
+  { id: 'rostics', name: 'Rostic’s / KFC', aliases: ['ростикс', 'кфс', 'kfc'], mcc: '5814', favorite: false },
+  { id: 'bk', name: 'Бургер Кинг', aliases: ['burger king', 'бк'], mcc: '5814', favorite: false },
+  { id: 'dodo', name: 'Додо Пицца', aliases: ['додо'], mcc: '5814', favorite: false },
+  { id: 'lukoil', name: 'Лукойл', aliases: ['лукоил', 'азс лукойл'], mcc: '5541', favorite: true },
+  { id: 'gazpromneft', name: 'Газпромнефть', aliases: ['газпром', 'гпн'], mcc: '5541', favorite: false },
+  { id: 'rosneft', name: 'Роснефть', aliases: ['рос нефть'], mcc: '5541', favorite: false },
+  { id: 'yandex_taxi', name: 'Яндекс Go (Такси)', aliases: ['яндекс такси', 'такси', 'яндекс го'], mcc: '4121', favorite: true },
+  { id: 'rigla', name: 'Аптека Ригла', aliases: ['ригла', 'аптека'], mcc: '5912', favorite: false },
+  { id: 'gorzdrav', name: 'Горздрав', aliases: ['гор здрав'], mcc: '5912', favorite: false },
+  { id: 'apteki_plus', name: 'Аптека.ру / Планета Здоровья', aliases: ['планета здоровья', 'аптека ру'], mcc: '5912', favorite: false },
+  { id: 'detmir', name: 'Детский мир', aliases: ['детский мир'], mcc: '5641', favorite: false },
+  { id: 'lemanapro', name: 'Лемана ПРО (Леруа)', aliases: ['леруа мерлен', 'леруа', 'лемана про'], mcc: '5200', favorite: false },
+  { id: 'petrovich', name: 'Петрович', aliases: ['стд петрович'], mcc: '5211', favorite: false },
+  { id: 'mvideo', name: 'М.Видео', aliases: ['м видео', 'мвидео'], mcc: '5722', favorite: false },
+  { id: 'dns', name: 'DNS', aliases: ['днс'], mcc: '5732', favorite: false },
+  { id: 'ozon_mp', name: 'Ozon (Маркетплейс)', aliases: ['озон'], mcc: '5262', favorite: false },
+  { id: 'wb', name: 'Wildberries', aliases: ['вб', 'вайлдберриз', 'валберис'], mcc: '5262', favorite: false },
+  { id: 'kinopoisk_cinema', name: 'Кинотеатр (Синема Парк / Каро)', aliases: ['кино', 'кинотеатр', 'каро', 'синема парк'], mcc: '7832', favorite: false }
+];
