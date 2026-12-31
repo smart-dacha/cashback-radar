@@ -1,40 +1,57 @@
 ﻿// js/app-2.js
 Object.assign(App, {
-  renderCardsTab() {
-    const listContainer = document.getElementById('active-categories-list');
-    const bankSelect = document.getElementById('add-cat-bank');
+    renderCardsTab() {
+    const listEl = document.getElementById('active-categories-list');
+    const items = Storage.getActiveCategories();
     const rules = Storage.getBankRules();
-    const active = Storage.getActiveCategories();
 
-    bankSelect.innerHTML = Object.values(rules)
-      .map(b => `<option value="${b.id}">${b.name}</option>`).join('');
-
-    if (active.length === 0) {
-      listContainer.innerHTML = `<div class="text-center text-gray-400 py-6 text-sm">Пока не выбрано ни одной категории</div>`;
+    if (items.length === 0) {
+      listEl.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:13px; padding:24px;">Пока не выбрано ни одной категории</div>';
       return;
     }
 
-    listContainer.innerHTML = active.map(item => {
-      const bank = rules[item.bankId] || { name: item.bankId, color: '#666', textColor: '#fff' };
-      return `
-        <div class="flex items-center justify-between p-3 bg-white rounded-xl shadow-sm border ${item.exhausted ? 'opacity-50' : ''}">
-          <div class="flex items-center gap-3">
-            <span class="w-10 h-10 rounded-lg flex items-center justify-center font-bold text-sm"
-              style="background:${bank.color};color:${bank.textColor}">${item.percent}%</span>
+    // Группируем по банкам
+    const grouped = {};
+    items.forEach(item => {
+      if (!grouped[item.bankId]) grouped[item.bankId] = [];
+      grouped[item.bankId].push(item);
+    });
+
+    listEl.innerHTML = Object.entries(grouped).map(([bankId, bankItems]) => {
+      const bank = rules[bankId] || { name: bankId, color: '#6B7280', textColor: '#FFF' };
+      const rows = bankItems.map(item => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-top:1px solid #f1f5f9;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="background:${bank.color}; color:${bank.textColor}; padding:4px 8px; border-radius:8px; font-weight:800; font-size:12px; min-width:42px; text-align:center;">
+              ${item.percent}%
+            </span>
             <div>
-              <div class="font-bold text-gray-800 text-sm">${item.category}</div>
-              <div class="text-xs text-gray-500">${bank.name} ${item.exhausted ? '• Лимит' : ''}</div>
+              <div style="font-weight:600; font-size:13px; color:#0f172a;">${item.category}</div>
+              ${item.limit > 0 ? `<div style="font-size:11px; color:#64748b;">Лимит: ${item.limit} ₽</div>` : ''}
             </div>
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="Storage.toggleExhausted('${item.bankId}', '${item.category.replace(/'/g, "\\'")}'); App.renderCardsTab(); App.renderCashierTab();"
-              class="text-xs px-2 py-1 rounded border">${item.exhausted ? 'Вернуть' : 'Лимит'}</button>
-            <button onclick="Storage.removeActiveCategory('${item.bankId}', '${item.category.replace(/'/g, "\\'")}'); App.renderCardsTab(); App.renderCashierTab();"
-              class="text-red-500 px-2 py-1 text-sm font-bold">✕</button>
+          <div style="display:flex; gap:6px;">
+            <button onclick="App.promptCategoryLimit('${item.id}')">Лимит</button>
+            <button onclick="App.removeActiveCategory('${item.id}')" class="text-red-500">✕</button>
           </div>
-        </div>`;
+        </div>
+      `).join('');
+
+      return `
+        <div style="display:block; background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:12px 14px; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="width:10px; height:10px; border-radius:50%; background:${bank.color}; display:inline-block;"></span>
+              <span style="font-weight:800; font-size:14px; color:#0f172a;">${bank.name}</span>
+            </div>
+            <span style="font-size:11px; color:#64748b;">${bankItems.length} кат.</span>
+          </div>
+          ${rows}
+        </div>
+      `;
     }).join('');
   },
+
 
   handleAddActiveCategory(e) {
     e.preventDefault();
