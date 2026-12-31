@@ -7,6 +7,7 @@ const Storage = {
     CUSTOM_BANK_RULES: 'cbr_custom_bank_rules_v1',
     API_SETTINGS: 'cbr_api_settings_v1'
   },
+
   init() {
     this.getAllStoredCategories();
   },
@@ -29,17 +30,16 @@ const Storage = {
 
   formatMonthName(monthKey) {
     const [y, m] = monthKey.split('-').map(Number);
-    const names = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-    return `${names[m - 1]} ${y}`;
+    const names = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+    const capNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+    return `${capNames[m - 1] || names[m - 1]} ${y}`;
   },
 
-  // --- АКТИВНЫЕ КАТЕГОРИИ ПО МЕСЯЦАМ ---
   getAllStoredCategories() {
     const raw = localStorage.getItem(this.KEYS.ACTIVE_CATS);
     let list = raw ? JSON.parse(raw) : [];
     const curMonth = this.getCurrentMonthKey();
 
-    // Автоматически удаляем просроченные прошлые месяцы
     const fresh = list.filter(c => (c.month || curMonth) >= curMonth);
     if (fresh.length !== list.length) {
       this.saveActiveCategories(fresh);
@@ -47,7 +47,6 @@ const Storage = {
     return fresh;
   },
 
-  // Для экрана "Касса" — всегда отдаём только текущий месяц
   getActiveCategories() {
     const curMonth = this.getCurrentMonthKey();
     return this.getAllStoredCategories().filter(c => (c.month || curMonth) === curMonth);
@@ -61,10 +60,9 @@ const Storage = {
     localStorage.setItem(this.KEYS.ACTIVE_CATS, JSON.stringify(list));
   },
 
-  addActiveCategory(bankId, category, percent, limit = 0, monthKey = null) {
+  addActiveCategory(bankId, category, percent, limit = 0, monthKey = null, note = '', cardName = '') {
     const targetMonth = monthKey || this.getCurrentMonthKey();
     const list = this.getAllStoredCategories();
-    // Защита от дублей внутри одного банка и месяца
     const existingIdx = list.findIndex(c => c.bankId === bankId && (c.month || this.getCurrentMonthKey()) === targetMonth && c.category.toLowerCase() === category.toLowerCase());
     const entry = {
       id: existingIdx >= 0 ? list[existingIdx].id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -72,6 +70,8 @@ const Storage = {
       category: category.trim(),
       percent: Number(percent),
       limit: Number(limit) || 0,
+      note: note || '',
+      cardName: cardName || '',
       month: targetMonth
     };
     if (existingIdx >= 0) list[existingIdx] = entry;
@@ -79,7 +79,6 @@ const Storage = {
     this.saveActiveCategories(list);
   },
 
-  // Замена всех категорий конкретного банка за выбранный месяц (при загрузке скриншота)
   replaceBankMonthCategories(bankId, monthKey, newItems) {
     const targetMonth = monthKey || this.getCurrentMonthKey();
     let list = this.getAllStoredCategories();
@@ -90,7 +89,9 @@ const Storage = {
         bankId,
         category: String(item.category).trim(),
         percent: Number(item.percent) || 1,
-        limit: 0,
+        limit: Number(item.limit) || 0,
+        note: item.note || '',
+        cardName: item.cardName || '',
         month: targetMonth
       });
     });
@@ -112,7 +113,6 @@ const Storage = {
     this.saveActiveCategories(list);
   },
 
-  // --- МАГАЗИНЫ ---
   getAllShops() {
     const raw = localStorage.getItem(this.KEYS.CUSTOM_SHOPS);
     const custom = raw ? JSON.parse(raw) : [];
@@ -151,7 +151,6 @@ const Storage = {
     localStorage.setItem(this.KEYS.FAVORITE_SHOPS, JSON.stringify([...favs]));
   },
 
-  // --- ПРАВИЛА БАНКОВ (МСС) ---
   getBankRules() {
     const raw = localStorage.getItem(this.KEYS.CUSTOM_BANK_RULES);
     const custom = raw ? JSON.parse(raw) : {};
@@ -174,7 +173,6 @@ const Storage = {
     localStorage.setItem(this.KEYS.CUSTOM_BANK_RULES, JSON.stringify(custom));
   },
 
-  // --- НАСТРОЙКИ API ---
   getApiSettings() {
     const raw = localStorage.getItem(this.KEYS.API_SETTINGS);
     return raw ? JSON.parse(raw) : { endpoint: '', apiKey: '', model: 'gpt-4o-mini' };
