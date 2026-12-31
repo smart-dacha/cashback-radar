@@ -70,7 +70,7 @@
           <span class="font-bold" style="font-size:14px;">Загрузить скриншот категорий</span>
           <label class="btn">
             Выбрать фото
-            <input type="file" accept="image/*" class="hidden" onchange="App.handleScreenshotUpload(this, 'active')" />
+            <input type="file" accept="image/*" multiple class="hidden" onchange="App.handleScreenshotUpload(this, 'active')" />
           </label>
         </div>
         <div id="cards-ai-status" class="text-xs mt-2">Нейросеть сама распознает банк, категории и проценты.</div>
@@ -96,7 +96,7 @@
           <span class="font-bold" style="font-size:14px;">Скриншоты выбора (начало месяца)</span>
           <label class="btn btn-green">
             + Скрин банка
-            <input type="file" accept="image/*" class="hidden" onchange="App.handleScreenshotUpload(this, 'offer')" />
+            <input type="file" accept="image/*" multiple class="hidden" onchange="App.handleScreenshotUpload(this, 'offer')" />
           </label>
         </div>
         <div id="opt-ai-status" class="text-xs mt-2">Загрузите экраны выбора из всех банков, чтобы убрать дубли по МСС.</div>
