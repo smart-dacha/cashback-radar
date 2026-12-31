@@ -26,8 +26,10 @@ const AIVision = {
         const data = JSON.parse(ans);
         if (data && Array.isArray(data.items) && data.items.length > 0) {
           const defaultLimit = Number(data.limit) || 0;
+                    const normalizedBankId = data.bankId === 'tcs' ? 'tbank' : (data.bankId || 'tbank');
           return {
-            bankId: data.bankId || 'tbank',
+            bankId: normalizedBankId,
+
             cardName: data.cardName || '',
             month: data.month || null,
             items: data.items.map(i => ({
