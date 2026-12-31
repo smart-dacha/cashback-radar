@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cashback-radar-v5';
+const CACHE_NAME = 'cashback-radar-v7';
 const ASSETS = [
   './',
   './index.html',
