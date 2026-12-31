@@ -132,8 +132,9 @@ const App = {
           <span>${best.category}</span>
         </div>
         <div class="mt-2 flex items-baseline justify-between">
-          <div class="text-3xl font-black">${best.bankName}</div>
-          <div class="text-4xl font-black">${best.percent}%</div>
+               <div class="text-2xl font-extrabold tracking-tight my-1">${best.bankName}${best.cardName ? ` • ${best.cardName}` : ''}</div>
+      <div class="text-sm opacity-90">Категория: <b>${best.category}</b></div>
+      ${best.note ? `<div style="margin-top:8px; padding:6px 10px; border-radius:8px; background:rgba(0,0,0,0.18); font-size:12px; font-weight:700;">⚠ ${best.note}</div>` : ''}
         </div>
         ${others.length > 0 ? `
           <div class="mt-3 pt-2 border-t border-black/15 text-xs flex flex-wrap gap-2">
