@@ -7,6 +7,13 @@ const Storage = {
     CUSTOM_BANK_RULES: 'cbr_custom_bank_rules_v1',
     API_SETTINGS: 'cbr_api_settings_v1'
   },
+  init() {
+    this.getAllStoredCategories();
+  },
+
+  getShops() {
+    return this.getAllShops();
+  },
 
   getCurrentMonthKey() {
     const d = new Date();
