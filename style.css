@@ -75,3 +75,20 @@ form button[type="submit"] { background: #0f172a !important; color: #fff !import
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 44px; height: 44px; border-radius: 12px; font-weight: 800; font-size: 14px;
 }
+/* Раздельные плашки для МСС-кодов во вкладке «Правила» */
+#bank-rules-categories > div > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+#bank-rules-categories span[class*="font-mono"] {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: 700;
+}
