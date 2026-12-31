@@ -140,4 +140,5 @@ Object.assign(App, {
   }
 });
 
-document.addEventListener('DOMContentLoaded', () => App.init());
+App.init();
+
