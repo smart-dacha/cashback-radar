@@ -13,11 +13,14 @@ const AIVision = {
           body: JSON.stringify({ ocrText: rawOcrText, mode: mode })
         });
 
+        const ans = await response.text();
+        console.log('Ответ GigaChat:', response.status, ans);
+
         if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
+          throw new Error(`HTTP ${response.status}: ${ans}`);
         }
 
-        const data = await response.json();
+        const data = JSON.parse(ans);
         if (data && Array.isArray(data.items) && data.items.length > 0) {
           return {
             bankId: data.bankId || 'tbank',
@@ -28,7 +31,7 @@ const AIVision = {
           };
         }
       } catch (e) {
-        console.warn('GigaChat таймаут/ошибка, переключаюсь на локальный парсер:', e.message);
+        console.warn('GigaChat недоступен, переключаюсь на локальный парсер:', e.message);
       }
     }
 
@@ -46,7 +49,7 @@ const AIVision = {
       });
     }
 
-    const worker = await Tesseract.createWorker('rus');
+    const worker = await Tesseract.createWorker('rus+eng');
     const ret = await worker.recognize(file);
     await worker.terminate();
     return ret.data.text || '';
@@ -55,31 +58,41 @@ const AIVision = {
   parseRawOcrText(text) {
     const lower = text.toLowerCase();
     let bankId = 'tbank';
-    if (lower.includes('альфа') || lower.includes('alfa')) bankId = 'alfa';
+    if (lower.includes('альфа') || lower.includes('alfa') || lower.includes('выбранные категории на месяц')) bankId = 'alfa';
     else if (lower.includes('сбер') || lower.includes('спасибо')) bankId = 'sber';
-    else if (lower.includes('озон') || lower.includes('ozon')) bankId = 'ozon';
+    else if (lower.includes('озон') || lower.includes('ozon') || lower.includes('0zon') || lower.includes('кэшбэк рублями на карту')) bankId = 'ozon';
     else if (lower.includes('яндекс') || lower.includes('пэй')) bankId = 'yandex';
     else if (lower.includes('втб')) bankId = 'vtb';
+
+    const cleanNoise = (str) => str
+      .replace(/выбрано/gi, '')
+      .replace(/\s+(м|ам|ум|ом|им)$/i, '')
+      .replace(/[^А-Яа-яЁёA-Za-z\s\-]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
 
     const items = [];
     const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
+
       let m = line.match(/^([А-Яа-яЁёA-Za-z\s\-]{3,35})\s+(\d{1,2}(?:[.,]\d)?)\s*%/) ||
-              line.match(/(\d{1,2}(?:[.,]\d)?)\s*%\s+([А-Яа-яЁёA-Za-z\s\-]{3,35})/);
+              line.match(/(\d{1,2}(?:[.,]\d)?)\s*%\s+([А-Яа-яЁёA-Za-z\s\-]{3,40})/);
       if (m) {
         const isNumFirst = /^\d/.test(m[1]);
-        items.push({
-          category: (isNumFirst ? m[2] : m[1]).trim(),
-          percent: parseFloat((isNumFirst ? m[1] : m[2]).replace(',', '.'))
-        });
-        continue;
+        const cat = cleanNoise(isNumFirst ? m[2] : m[1]);
+        const pct = parseFloat((isNumFirst ? m[1] : m[2]).replace(',', '.'));
+        if (cat.length >= 3) {
+          items.push({ category: cat, percent: pct });
+          continue;
+        }
       }
-      const pctOnly = line.match(/^(\d{1,2}(?:[.,]\d)?)\s*%$/);
+
+      const pctOnly = line.match(/^(\d{1,2}(?:[.,]\d)?)\s*%/);
       if (pctOnly && lines[i + 1]) {
-        const nextLine = lines[i + 1].replace(/[^А-Яа-яЁёA-Za-z\s\-]/g, '').trim();
-        if (nextLine.length >= 3 && nextLine.length <= 35) {
-          items.push({ category: nextLine, percent: parseFloat(pctOnly[1].replace(',', '.')) });
+        const nextCat = cleanNoise(lines[i + 1]);
+        if (nextCat.length >= 3 && nextCat.length <= 35) {
+          items.push({ category: nextCat, percent: parseFloat(pctOnly[1].replace(',', '.')) });
           i++;
         }
       }
