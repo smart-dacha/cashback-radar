@@ -108,5 +108,13 @@ const Matcher = {
     }
 
     return selected;
+  },guessCategoryName(mcc) {
+  const rules = Storage.getBankRules();
+  for (const bank of Object.values(rules)) {
+    for (const [cat, codes] of Object.entries(bank.categories || {})) {
+      if (codes.includes(String(mcc))) return cat;
+    }
   }
+  return 'Разное';
+}
 };
