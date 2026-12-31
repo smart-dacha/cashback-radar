@@ -1,16 +1,56 @@
 // js/app-2.js
 Object.assign(App, {
+  selectedCardsMonth: null,
+
+  getEditingMonth() {
+    if (!this.selectedCardsMonth) {
+      this.selectedCardsMonth = Storage.getCurrentMonthKey();
+    }
+    return this.selectedCardsMonth;
+  },
+
+  setEditingMonth(monthKey) {
+    this.selectedCardsMonth = monthKey;
+    this.renderCardsTab();
+  },
+
   renderCardsTab() {
     const listEl = document.getElementById('active-categories-list');
-    const items = Storage.getActiveCategories();
+    const curMonth = Storage.getCurrentMonthKey();
+    const nextMonth = Storage.getNextMonthKey();
+    const activeMonth = this.getEditingMonth();
+
+    // Панель переключения месяцев + кнопка быстрой очистки месяца
+    let monthBar = document.getElementById('cards-month-bar');
+    if (!monthBar) {
+      monthBar = document.createElement('div');
+      monthBar.id = 'cards-month-bar';
+      listEl.parentNode.insertBefore(monthBar, listEl);
+    }
+
+    const items = Storage.getCategoriesForMonth(activeMonth);
     const rules = Storage.getBankRules();
 
+    monthBar.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; background:#fff; padding:8px; border-radius:14px; border:1px solid #e2e8f0;">
+        <div style="display:flex; gap:6px; flex:1;">
+          <button onclick="App.setEditingMonth('${curMonth}')" style="flex:1; padding:8px; font-size:12px; border-radius:10px; background:${activeMonth === curMonth ? '#2563eb' : '#f1f5f9'} !important; color:${activeMonth === curMonth ? '#fff' : '#475569'} !important;">
+            ${Storage.formatMonthName(curMonth)}
+          </button>
+          <button onclick="App.setEditingMonth('${nextMonth}')" style="flex:1; padding:8px; font-size:12px; border-radius:10px; background:${activeMonth === nextMonth ? '#2563eb' : '#f1f5f9'} !important; color:${activeMonth === nextMonth ? '#fff' : '#475569'} !important;">
+            ${Storage.formatMonthName(nextMonth)}
+          </button>
+        </div>
+        ${items.length > 0 ? `<button onclick="App.clearSelectedMonth()" style="background:#fef2f2 !important; color:#dc2626 !important; border:1px solid #fecaca !important; padding:8px 10px; font-size:11px; border-radius:10px;">Очистить всё</button>` : ''}
+      </div>
+    `;
+
     if (items.length === 0) {
-      listEl.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:13px; padding:24px;">Пока не выбрано ни одной категории</div>';
+      listEl.innerHTML = `<div style="text-align:center; color:#94a3b8; font-size:13px; padding:24px; background:#fff; border-radius:16px;">На ${Storage.formatMonthName(activeMonth)} пока не выбрано ни одной категории</div>`;
       return;
     }
 
-    // Группируем категории по банкам
+    // Группируем по банкам
     const grouped = {};
     items.forEach(item => {
       if (!grouped[item.bankId]) grouped[item.bankId] = [];
@@ -44,12 +84,28 @@ Object.assign(App, {
               <span style="width:10px; height:10px; border-radius:50%; background:${bank.color}; display:inline-block;"></span>
               <span style="font-weight:800; font-size:14px; color:#0f172a;">${bank.name}</span>
             </div>
-            <span style="font-size:11px; color:#64748b;">${bankItems.length} кат.</span>
+            <button onclick="App.clearBankInMonth('${bankId}')" style="background:none !important; border:none !important; color:#94a3b8 !important; font-size:11px; padding:2px 6px !important;">Очистить банк</button>
           </div>
           ${rows}
         </div>
       `;
     }).join('');
+  },
+
+  clearSelectedMonth() {
+    const m = this.getEditingMonth();
+    if (confirm(`Удалить все категории за ${Storage.formatMonthName(m)}?`)) {
+      Storage.clearMonth(m);
+      this.renderCardsTab();
+      this.renderCashierTab();
+    }
+  },
+
+  clearBankInMonth(bankId) {
+    const m = this.getEditingMonth();
+    Storage.clearBankMonth(bankId, m);
+    this.renderCardsTab();
+    this.renderCashierTab();
   },
 
   removeActiveCategory(id) {
@@ -59,7 +115,7 @@ Object.assign(App, {
   },
 
   promptCategoryLimit(id) {
-    const items = Storage.getActiveCategories();
+    const items = Storage.getAllStoredCategories();
     const item = items.find(i => i.id === id);
     if (!item) return;
     const val = prompt(`Месячный лимит кэшбэка в рублях для «${item.category}» (0 — без лимита):`, item.limit || 0);
@@ -77,7 +133,7 @@ Object.assign(App, {
     const percent = parseFloat(document.getElementById('add-cat-percent').value);
     if (!category || !percent) return;
 
-    Storage.addActiveCategory(bankId, category, percent);
+    Storage.addActiveCategory(bankId, category, percent, 0, this.getEditingMonth());
     e.target.reset();
     this.renderCardsTab();
     this.renderCashierTab();
@@ -88,6 +144,7 @@ Object.assign(App, {
     if (files.length === 0) return;
 
     const statusEl = document.getElementById(mode === 'active' ? 'cards-ai-status' : 'opt-ai-status');
+    const targetMonth = this.getEditingMonth();
     let totalAdded = 0;
 
     for (let i = 0; i < files.length; i++) {
@@ -95,7 +152,8 @@ Object.assign(App, {
       try {
         const parsed = await AIVision.analyzeScreenshot(files[i], mode);
         if (mode === 'active') {
-          parsed.items.forEach(item => Storage.addActiveCategory(parsed.bankId, item.category, item.percent));
+          // Автоматически перезаписываем категории этого же банка за выбранный месяц
+          Storage.replaceBankMonthCategories(parsed.bankId, targetMonth, parsed.items);
           this.renderCardsTab();
           this.renderCashierTab();
         } else {
@@ -113,7 +171,7 @@ Object.assign(App, {
     }
 
     statusEl.textContent = totalAdded > 0
-      ? `Готово! Распознано категорий: ${totalAdded} (из ${files.length} фото)`
+      ? `Готово! Обновлено категорий: ${totalAdded} (${Storage.formatMonthName(targetMonth)})`
       : 'Не удалось прочитать категории. Попробуйте более чёткие скриншоты.';
     inputEl.value = '';
   },
@@ -171,23 +229,29 @@ Object.assign(App, {
       const bank = rules[bankId] || { name: bankId, color: '#333', textColor: '#FFF' };
       return `
         <div style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:14px; margin-bottom:10px;">
-          <div style="font-weight:800; font-size:14px; color:${bank.color}; margin-bottom:8px;">${bank.name}</div>
-          <div style="display:flex; flex-direction:column; gap:6px;">
-            ${list.map(i => `<div style="display:flex; justify-content:space-between; font-size:13px;"><span>✓ ${i.category}</span><span style="font-weight:800;">${i.percent}%</span></div>`).join('')}
-          </div>
-        </div>
-      `;
-    }).join('') + `
-      <button onclick="App.applyOptimizedSelection()" class="btn-green w-full" style="margin-top:8px;">Применить этот набор в «Мои карты»</button>
-    `;
-    this.lastOptimizedSelection = selected;
-  },
+${bank.name}
 
-  applyOptimizedSelection() {
-    if (!this.lastOptimizedSelection) return;
-    this.lastOptimizedSelection.forEach(s => Storage.addActiveCategory(s.bankId, s.category, s.percent));
-    alert('Оптимальные категории добавлены в «Мои карты»!');
-    this.renderCardsTab();
-    this.renderCashierTab();
-  }
+${list.map(i => <div style="display:flex; justify-content:space-between; font-size:13px;"><span>✓ ${i.category}</span><span style="font-weight:800;">${i.percent}%</span></div>).join('')}
+
+
+; }).join('') + 
+Применить этот набор в «Мои карты»
+`;
+this.lastOptimizedSelection = selected;
+},
+applyOptimizedSelection() {
+if (!this.lastOptimizedSelection) return;
+const targetMonth = this.getEditingMonth();
+const byBank = {};
+this.lastOptimizedSelection.forEach(s => {
+if (!byBank[s.bankId]) byBank[s.bankId] = [];
+byBank[s.bankId].push(s);
+});
+Object.entries(byBank).forEach(([bankId, items]) => {
+Storage.replaceBankMonthCategories(bankId, targetMonth, items);
+});
+alert(Оптимальные категории применены на ${Storage.formatMonthName(targetMonth)}!);
+this.renderCardsTab();
+this.renderCashierTab();
+}
 });
