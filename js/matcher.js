@@ -1,26 +1,31 @@
 // js/matcher.js
 const Matcher = {
-  // Поиск лучшей карты для конкретного магазина или 4-значного МСС-кода
+  // Поиск лучших карт под запрос (название магазина или 4-значный МСС)
   findBestCards(query) {
-    const cleanQuery = query.trim().toLowerCase();
-    if (!cleanQuery) return { shop: null, matches: [] };
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return { shop: null, matches: [] };
 
-    const shops = Storage.getShops();
+    const shops = Storage.getAllShops();
     const rules = Storage.getBankRules();
-    const activeCats = Storage.getActiveCategories().filter(c => !c.exhausted);
+    const activeCats = Storage.getActiveCategories();
 
-    let targetMcc = null;
     let matchedShop = null;
+    let targetMcc = null;
 
-    // 1. Проверяем, не ввел ли пользователь напрямую 4 цифры МСС
-    if (/^\d{4}$/.test(cleanQuery)) {
-      targetMcc = cleanQuery;
-      matchedShop = { name: `МСС-код ${cleanQuery}`, mcc: cleanQuery };
+    // 1. Если введены 4 цифры — это прямой МСС-код
+    if (/^\d{4}$/.test(q)) {
+      targetMcc = q;
+      matchedShop = shops.find(s => s.mcc === q) || {
+        id: 'mcc_' + q,
+        name: `МСС ${q}`,
+        mcc: q,
+        aliases: []
+      };
     } else {
-      // 2. Ищем по названию магазина и синонимам
-      matchedShop = shops.find(s => 
-        s.name.toLowerCase().includes(cleanQuery) || 
-        (s.aliases && s.aliases.some(a => a.toLowerCase().includes(cleanQuery)))
+      // 2. Ищем по названию или синонимам магазина
+      matchedShop = shops.find(s =>
+        s.name.toLowerCase().includes(q) ||
+        (s.aliases && s.aliases.some(a => a.toLowerCase().includes(q)))
       );
       if (matchedShop) {
         targetMcc = matchedShop.mcc;
@@ -40,17 +45,17 @@ const Matcher = {
 
       const bankMccList = bank.categories[active.category] || [];
       if (bankMccList.includes(targetMcc)) {
-                matches.push({
-          bankId: cat.bankId,
+        matches.push({
+          bankId: active.bankId,
           bankName: bank.name,
           color: bank.color,
           textColor: bank.textColor,
-          category: cat.category,
-          percent: cat.percent,
-          limit: cat.limit,
+          category: active.category,
+          percent: active.percent,
+          limit: active.limit,
           note: active.note || '',
           cardName: active.cardName || '',
-          mcc: shop.mcc
+          mcc: targetMcc
         });
       }
     });
@@ -61,63 +66,51 @@ const Matcher = {
     return { shop: matchedShop, matches };
   },
 
-  // Киллер-фича №1: Оптимизатор выбора в начале месяца
-  // На вход: массив предложений из банков [{ bankId, category, percent }, ...]
-  // limitPerBank: сколько категорий можно выбрать в каждом банке (по умолчанию 4)
+  // Оптимизатор выбора в начале месяца (исключает пересечения МСС между банками)
   optimizeMonthSelection(offers, limitPerBank = 4) {
     const rules = Storage.getBankRules();
-    
-    // Обогащаем каждое предложение списком МСС-кодов этого банка
-    const enriched = offers.map((offer, idx) => {
-      const bank = rules[offer.bankId];
-      const mccs = (bank && bank.categories[offer.category]) ? bank.categories[offer.category] : [];
-      return { ...offer, id: idx, mccs };
+    const enriched = offers.map(off => {
+      const bank = rules[off.bankId];
+      const mccs = (bank && bank.categories[off.category]) ? bank.categories[off.category] : [];
+      return { ...off, mccs };
     });
 
-    // Сортируем все предложения по убыванию процента
+    // Сортируем предложения от максимального процента к меньшему
     enriched.sort((a, b) => b.percent - a.percent);
 
     const selected = [];
     const bankCounts = {};
-    const coveredMccs = new Map(); // mcc -> максимальный уже взятый процент
+    const coveredMccs = new Set();
 
     for (const item of enriched) {
-      const currentCount = bankCounts[item.bankId] || 0;
-      if (currentCount >= limitPerBank) continue;
+      const count = bankCounts[item.bankId] || 0;
+      if (count >= limitPerBank) continue;
 
-      // Проверяем, дает ли эта категория прирост по сравнению с уже выбранными в других банках
-      let givesNewValue = false;
       if (item.mccs.length === 0) {
-        // Если МСС не известны (уникальная категория), берем если процент >= 5
-        givesNewValue = item.percent >= 5;
-      } else {
-        for (const mcc of item.mccs) {
-          const prevBest = coveredMccs.get(mcc) || 0;
-          if (item.percent > prevBest) {
-            givesNewValue = true;
-            break;
-          }
-        }
+        selected.push(item);
+        bankCounts[item.bankId] = count + 1;
+        continue;
       }
 
-      if (givesNewValue) {
+      const newMccs = item.mccs.filter(m => !coveredMccs.has(m));
+      if (newMccs.length > 0) {
         selected.push(item);
-        bankCounts[item.bankId] = currentCount + 1;
-        item.mccs.forEach(mcc => {
-          const prev = coveredMccs.get(mcc) || 0;
-          if (item.percent > prev) coveredMccs.set(mcc, item.percent);
-        });
+        bankCounts[item.bankId] = count + 1;
+        newMccs.forEach(m => coveredMccs.add(m));
       }
     }
 
     return selected;
-  },guessCategoryName(mcc) {
-  const rules = Storage.getBankRules();
-  for (const bank of Object.values(rules)) {
-    for (const [cat, codes] of Object.entries(bank.categories || {})) {
-      if (codes.includes(String(mcc))) return cat;
+  },
+
+  // Определение названия категории по МСС-коду из справочника банков
+  guessCategoryName(mcc) {
+    const rules = Storage.getBankRules();
+    for (const bank of Object.values(rules)) {
+      for (const [cat, codes] of Object.entries(bank.categories || {})) {
+        if (codes.includes(String(mcc))) return cat;
+      }
     }
+    return 'Разное';
   }
-  return 'Разное';
-}
 };
