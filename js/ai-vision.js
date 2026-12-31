@@ -3,10 +3,8 @@ const AIVision = {
   GIGACHAT_PROXY_URL: 'https://' + 'functions.yandexcloud.net/d4eplorss3n84187u11j',
 
   async analyzeScreenshot(file, mode) {
-    // 1. Быстро считываем текст со скриншота прямо в браузере (0 сетевых задержек)
     const rawOcrText = await this.extractTextFromImage(file);
 
-    // 2. Если есть интернет — отдаем сырой текст в GigaChat для умного разбора и очистки
     if (navigator.onLine && rawOcrText.trim().length > 3) {
       try {
         const response = await fetch(this.GIGACHAT_PROXY_URL, {
@@ -15,27 +13,25 @@ const AIVision = {
           body: JSON.stringify({ ocrText: rawOcrText, mode: mode })
         });
 
-        const ans = await response.text();
-        console.log('Ответ GigaChat:', response.status, ans);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
 
-        if (response.ok) {
-          const data = JSON.parse(ans);
-          if (data && Array.isArray(data.items) && data.items.length > 0) {
-            return {
-              bankId: data.bankId || 'tbank',
-              items: data.items.map(i => ({
-                category: String(i.category).trim(),
-                percent: Number(i.percent) || 1
-              }))
-            };
-          }
+        const data = await response.json();
+        if (data && Array.isArray(data.items) && data.items.length > 0) {
+          return {
+            bankId: data.bankId || 'tbank',
+            items: data.items.map(i => ({
+              category: String(i.category).trim(),
+              percent: Number(i.percent) || 1
+            }))
+          };
         }
       } catch (e) {
-        console.warn('GigaChat недоступен, использую локальный парсер:', e);
+        console.warn('GigaChat таймаут/ошибка, переключаюсь на локальный парсер:', e.message);
       }
     }
 
-    // 3. Офлайн-запасной вариант: локальный разбор текста
     return this.parseRawOcrText(rawOcrText);
   },
 
