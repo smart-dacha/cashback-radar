@@ -225,33 +225,32 @@ Object.assign(App, {
       byBank[s.bankId].push(s);
     });
 
-    resEl.innerHTML = Object.entries(byBank).map(([bankId, list]) => {
+     resEl.innerHTML = Object.entries(byBank).map(([bankId, list]) => {
       const bank = rules[bankId] || { name: bankId, color: '#333', textColor: '#FFF' };
+      const rows = list.map(i => `<div style="display:flex; justify-content:space-between; font-size:13px;"><span>✓ ${i.category}</span><span style="font-weight:800;">${i.percent}%</span></div>`).join('');
       return `
         <div style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:14px; margin-bottom:10px;">
-${bank.name}
+          <div style="font-weight:800; font-size:14px; color:${bank.color}; margin-bottom:8px;">${bank.name}</div>
+          <div style="display:flex; flex-direction:column; gap:6px;">${rows}</div>
+        </div>
+      `;
+    }).join('') + `<button onclick="App.applyOptimizedSelection()" class="btn-green w-full" style="margin-top:8px;">Применить этот набор в «Мои карты»</button>`;
+    this.lastOptimizedSelection = selected;
+  },
 
-${list.map(i => <div style="display:flex; justify-content:space-between; font-size:13px;"><span>✓ ${i.category}</span><span style="font-weight:800;">${i.percent}%</span></div>).join('')}
-
-
-; }).join('') + 
-Применить этот набор в «Мои карты»
-`;
-this.lastOptimizedSelection = selected;
-},
-applyOptimizedSelection() {
-if (!this.lastOptimizedSelection) return;
-const targetMonth = this.getEditingMonth();
-const byBank = {};
-this.lastOptimizedSelection.forEach(s => {
-if (!byBank[s.bankId]) byBank[s.bankId] = [];
-byBank[s.bankId].push(s);
-});
-Object.entries(byBank).forEach(([bankId, items]) => {
-Storage.replaceBankMonthCategories(bankId, targetMonth, items);
-});
-alert(Оптимальные категории применены на ${Storage.formatMonthName(targetMonth)}!);
-this.renderCardsTab();
-this.renderCashierTab();
-}
+  applyOptimizedSelection() {
+    if (!this.lastOptimizedSelection) return;
+    const targetMonth = this.getEditingMonth();
+    const byBank = {};
+    this.lastOptimizedSelection.forEach(s => {
+      if (!byBank[s.bankId]) byBank[s.bankId] = [];
+      byBank[s.bankId].push(s);
+    });
+    Object.entries(byBank).forEach(([bankId, items]) => {
+      Storage.replaceBankMonthCategories(bankId, targetMonth, items);
+    });
+    alert(`Оптимальные категории применены на ${Storage.formatMonthName(targetMonth)}!`);
+    this.renderCardsTab();
+    this.renderCashierTab();
+  }
 });
