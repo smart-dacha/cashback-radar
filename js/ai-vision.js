@@ -3,7 +3,6 @@ const AIVision = {
   GIGACHAT_PROXY_URL: 'https://' + 'functions.yandexcloud.net/d4eplorss3n84187u11j',
 
   async analyzeScreenshot(file, mode) {
-    // 1. Онлайн-режим: прямая отправка сжатого скриншота в GigaChat-2 Vision
     if (navigator.onLine) {
       try {
         const base64 = await this.fileToBase64(file);
@@ -26,11 +25,17 @@ const AIVision = {
 
         const data = JSON.parse(ans);
         if (data && Array.isArray(data.items) && data.items.length > 0) {
+          const defaultLimit = Number(data.limit) || 0;
           return {
             bankId: data.bankId || 'tbank',
+            cardName: data.cardName || '',
+            month: data.month || null,
             items: data.items.map(i => ({
               category: String(i.category).trim(),
-              percent: Number(i.percent) || 1
+              percent: Number(i.percent) || 1,
+              limit: Number(i.limit) || defaultLimit,
+              note: i.note ? String(i.note).trim() : '',
+              cardName: data.cardName ? String(data.cardName).trim() : ''
             }))
           };
         }
@@ -39,7 +44,6 @@ const AIVision = {
       }
     }
 
-    // 2. Офлайн-режим: усиленный локальный OCR прямо в браузере
     return await this.fallbackLocalOCR(file);
   },
 
@@ -86,6 +90,19 @@ const AIVision = {
     else if (lower.includes('яндекс') || lower.includes('пэй')) bankId = 'yandex';
     else if (lower.includes('втб')) bankId = 'vtb';
 
+    // Автоопределение месяца по тексту в офлайн-режиме
+    let detectedMonth = null;
+    const monthsMap = { 'январ': 1, 'феврал': 2, 'март': 3, 'апрел': 4, 'ма': 5, 'июн': 6, 'июл': 7, 'август': 8, 'сентябр': 9, 'октябр': 10, 'ноябр': 11, 'декабр': 12 };
+    for (const [stem, mNum] of Object.entries(monthsMap)) {
+      if (lower.includes(`на ${stem}`) || lower.includes(`${stem}ь`) || lower.includes(`${stem}я`)) {
+        const now = new Date();
+        let year = now.getFullYear();
+        if (mNum < now.getMonth() + 1) year += 1;
+        detectedMonth = `${year}-${String(mNum).padStart(2, '0')}`;
+        break;
+      }
+    }
+
     const cleanNoise = (str) => str
       .replace(/выбрано/gi, '')
       .replace(/\s+(м|ам|ум|ом|им|в|и|с)$/i, '')
@@ -103,13 +120,12 @@ const AIVision = {
       const key = cat.toLowerCase();
       if (cat.length >= 3 && cat.length <= 35 && pct >= 2 && pct <= 50 && !seen.has(key)) {
         seen.add(key);
-        items.push({ category: cat, percent: pct });
+        items.push({ category: cat, percent: pct, limit: 0, note: '', cardName: '' });
       }
     };
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].replace(/^[^А-Яа-яЁёA-Za-z0-9]+/, '').trim();
-
       let m = line.match(/^([А-Яа-яЁёA-Za-z\s\-]{3,35})\s+(\d{1,2}(?:[.,]\d)?)\s*%/) ||
               line.match(/(\d{1,2}(?:[.,]\d)?)\s*%\s+([А-Яа-яЁёA-Za-z\s\-]{3,40})/);
       if (m) {
@@ -117,7 +133,6 @@ const AIVision = {
         addIfValid(isNumFirst ? m[2] : m[1], isNumFirst ? m[1] : m[2]);
         continue;
       }
-
       const pctOnly = line.match(/^(\d{1,2}(?:[.,]\d)?)\s*%/);
       if (pctOnly && lines[i + 1]) {
         addIfValid(lines[i + 1], pctOnly[1]);
@@ -126,7 +141,7 @@ const AIVision = {
     }
 
     if (items.length === 0) throw new Error('Не удалось прочитать категории со скриншота.');
-    return { bankId, items };
+    return { bankId, month: detectedMonth, items };
   },
 
   async parseBankRulesText(bankId, rawText) {
