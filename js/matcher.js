@@ -40,15 +40,19 @@ const Matcher = {
 
       const bankMccList = bank.categories[active.category] || [];
       if (bankMccList.includes(targetMcc)) {
-        matches.push({
-          bankId: bank.id,
+                matches.push({
+          bankId: cat.bankId,
           bankName: bank.name,
           color: bank.color,
           textColor: bank.textColor,
-          category: active.category,
-          percent: active.percent,
-          mcc: targetMcc
+          category: cat.category,
+          percent: cat.percent,
+          limit: cat.limit,
+          note: cat.note || '',
+          cardName: cat.cardName || '',
+          mcc: shop.mcc
         });
+
       }
     });
 
