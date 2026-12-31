@@ -86,7 +86,7 @@ const AIVision = {
     return this.parseRawOcrText(ret.data.text || '');
   },
 
-  parseRawOcrText(text) {
+    parseRawOcrText(text) {
     const lower = text.toLowerCase();
     let bankId = 'tbank';
     if (lower.includes('альфа') || lower.includes('alfa')) bankId = 'alfa';
@@ -97,17 +97,27 @@ const AIVision = {
 
     const items = [];
     const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-    for (const line of lines) {
-      // Формат 1: "Супермаркеты 5%"
-      let m = line.match(/^([А-Яа-яЁёA-Za-z\s\-]{3,35})\s+(\d{1,2}(?:[.,]\d)?)\s*%/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      // 1. В одной строке: "Супермаркеты 5%" или "5% Супермаркеты"
+      let m = line.match(/^([А-Яа-яЁёA-Za-z\s\-]{3,35})\s+(\d{1,2}(?:[.,]\d)?)\s*%/) ||
+              line.match(/(\d{1,2}(?:[.,]\d)?)\s*%\s+([А-Яа-яЁёA-Za-z\s\-]{3,35})/);
       if (m) {
-        items.push({ category: m[1].trim(), percent: parseFloat(m[2].replace(',', '.')) });
+        const isNumFirst = /^\d/.test(m[1]);
+        items.push({
+          category: (isNumFirst ? m[2] : m[1]).trim(),
+          percent: parseFloat((isNumFirst ? m[1] : m[2]).replace(',', '.'))
+        });
         continue;
       }
-      // Формат 2: "5% Супермаркеты"
-      m = line.match(/(\d{1,2}(?:[.,]\d)?)\s*%\s+([А-Яа-яЁёA-Za-z\s\-]{3,35})/);
-      if (m) {
-        items.push({ category: m[2].trim(), percent: parseFloat(m[1].replace(',', '.')) });
+      // 2. Процент на отдельной строке ("7%"), а категория на следующей ("Продукты")
+      const pctOnly = line.match(/^(\d{1,2}(?:[.,]\d)?)\s*%$/);
+      if (pctOnly && lines[i + 1]) {
+        const nextLine = lines[i + 1].replace(/[^А-Яа-яЁёA-Za-z\s\-]/g, '').trim();
+        if (nextLine.length >= 3 && nextLine.length <= 35) {
+          items.push({ category: nextLine, percent: parseFloat(pctOnly[1].replace(',', '.')) });
+          i++;
+        }
       }
     }
 
@@ -116,6 +126,7 @@ const AIVision = {
     }
     return { bankId, items };
   },
+
 
   async parseBankRulesText(bankId, rawText) {
     const result = {};
