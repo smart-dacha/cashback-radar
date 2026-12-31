@@ -1,126 +1,176 @@
 // js/storage.js
 const Storage = {
   KEYS: {
-    BANK_RULES: 'cb_bank_rules_v1',
-    SHOPS: 'cb_shops_v1',
-    ACTIVE_CATEGORIES: 'cb_active_cats_v1',
-    API_SETTINGS: 'cb_api_settings_v1'
+    ACTIVE_CATS: 'cbr_active_categories_v2',
+    CUSTOM_SHOPS: 'cbr_custom_shops_v1',
+    FAVORITE_SHOPS: 'cbr_favorite_shops_v1',
+    CUSTOM_BANK_RULES: 'cbr_custom_bank_rules_v1',
+    API_SETTINGS: 'cbr_api_settings_v1'
   },
 
-  init() {
-    if (!localStorage.getItem(this.KEYS.BANK_RULES)) {
-      localStorage.setItem(this.KEYS.BANK_RULES, JSON.stringify(DEFAULT_BANK_RULES));
+  getCurrentMonthKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  },
+
+  getNextMonthKey() {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  },
+
+  formatMonthName(monthKey) {
+    const [y, m] = monthKey.split('-').map(Number);
+    const names = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+    return `${names[m - 1]} ${y}`;
+  },
+
+  // --- АКТИВНЫЕ КАТЕГОРИИ ПО МЕСЯЦАМ ---
+  getAllStoredCategories() {
+    const raw = localStorage.getItem(this.KEYS.ACTIVE_CATS);
+    let list = raw ? JSON.parse(raw) : [];
+    const curMonth = this.getCurrentMonthKey();
+
+    // Автоматически удаляем просроченные прошлые месяцы
+    const fresh = list.filter(c => (c.month || curMonth) >= curMonth);
+    if (fresh.length !== list.length) {
+      this.saveActiveCategories(fresh);
     }
-    if (!localStorage.getItem(this.KEYS.SHOPS)) {
-      localStorage.setItem(this.KEYS.SHOPS, JSON.stringify(DEFAULT_SHOPS));
-    }
-    if (!localStorage.getItem(this.KEYS.ACTIVE_CATEGORIES)) {
-      // Пример стартовых данных, чтобы приложение сразу работало при открытии
-      const initialActive = [
-        { bankId: 'tbank', category: 'Супермаркеты', percent: 5, exhausted: false },
-        { bankId: 'tbank', category: 'Фастфуд', percent: 7, exhausted: false },
-        { bankId: 'alfa', category: 'Кафе и рестораны', percent: 5, exhausted: false },
-        { bankId: 'alfa', category: 'АЗС', percent: 7, exhausted: false },
-        { bankId: 'sber', category: 'Аптеки', percent: 5, exhausted: false }
-      ];
-      localStorage.setItem(this.KEYS.ACTIVE_CATEGORIES, JSON.stringify(initialActive));
-    }
+    return fresh;
   },
 
-  // --- Правила банков (МСС -> Категория) ---
-  getBankRules() {
-    return JSON.parse(localStorage.getItem(this.KEYS.BANK_RULES) || '{}');
-  },
-
-  saveBankRules(rules) {
-    localStorage.setItem(this.KEYS.BANK_RULES, JSON.stringify(rules));
-  },
-
-  updateBankCategoryMcc(bankId, categoryName, mccArray) {
-    const rules = this.getBankRules();
-    if (!rules[bankId]) return;
-    rules[bankId].categories[categoryName] = mccArray.map(m => m.trim()).filter(Boolean);
-    this.saveBankRules(rules);
-  },
-
-  addCustomBank(id, name, color, textColor = '#FFFFFF') {
-    const rules = this.getBankRules();
-    rules[id] = { id, name, color, textColor, categories: {} };
-    this.saveBankRules(rules);
-  },
-
-  // --- Магазины ---
-  getShops() {
-    return JSON.parse(localStorage.getItem(this.KEYS.SHOPS) || '[]');
-  },
-
-  saveShops(shops) {
-    localStorage.setItem(this.KEYS.SHOPS, JSON.stringify(shops));
-  },
-
-  upsertShop(shopObj) {
-    const shops = this.getShops();
-    const idx = shops.findIndex(s => s.id === shopObj.id);
-    if (idx >= 0) {
-      shops[idx] = { ...shops[idx], ...shopObj };
-    } else {
-      shops.unshift({
-        id: 'shop_' + Date.now(),
-        aliases: [],
-        favorite: true,
-        ...shopObj
-      });
-    }
-    this.saveShops(shops);
-    return shops;
-  },
-
-  deleteShop(id) {
-    const shops = this.getShops().filter(s => s.id !== id);
-    this.saveShops(shops);
-  },
-
-  // --- Выбранные категории на месяц ---
+  // Для экрана "Касса" — всегда отдаём только текущий месяц
   getActiveCategories() {
-    return JSON.parse(localStorage.getItem(this.KEYS.ACTIVE_CATEGORIES) || '[]');
+    const curMonth = this.getCurrentMonthKey();
+    return this.getAllStoredCategories().filter(c => (c.month || curMonth) === curMonth);
+  },
+
+  getCategoriesForMonth(monthKey) {
+    return this.getAllStoredCategories().filter(c => (c.month || this.getCurrentMonthKey()) === monthKey);
   },
 
   saveActiveCategories(list) {
-    localStorage.setItem(this.KEYS.ACTIVE_CATEGORIES, JSON.stringify(list));
+    localStorage.setItem(this.KEYS.ACTIVE_CATS, JSON.stringify(list));
   },
 
-  addActiveCategory(bankId, category, percent) {
-    const list = this.getActiveCategories();
-    const existingIdx = list.findIndex(item => item.bankId === bankId && item.category === category);
-    if (existingIdx >= 0) {
-      list[existingIdx].percent = Number(percent);
-      list[existingIdx].exhausted = false;
-    } else {
-      list.push({ bankId, category, percent: Number(percent), exhausted: false });
-    }
+  addActiveCategory(bankId, category, percent, limit = 0, monthKey = null) {
+    const targetMonth = monthKey || this.getCurrentMonthKey();
+    const list = this.getAllStoredCategories();
+    // Защита от дублей внутри одного банка и месяца
+    const existingIdx = list.findIndex(c => c.bankId === bankId && (c.month || this.getCurrentMonthKey()) === targetMonth && c.category.toLowerCase() === category.toLowerCase());
+    const entry = {
+      id: existingIdx >= 0 ? list[existingIdx].id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      bankId,
+      category: category.trim(),
+      percent: Number(percent),
+      limit: Number(limit) || 0,
+      month: targetMonth
+    };
+    if (existingIdx >= 0) list[existingIdx] = entry;
+    else list.push(entry);
     this.saveActiveCategories(list);
   },
 
-  removeActiveCategory(bankId, category) {
-    const list = this.getActiveCategories().filter(
-      item => !(item.bankId === bankId && item.category === category)
-    );
-    this.saveActiveCategories(list);
-  },
-
-  toggleExhausted(bankId, category) {
-    const list = this.getActiveCategories().map(item => {
-      if (item.bankId === bankId && item.category === category) {
-        return { ...item, exhausted: !item.exhausted };
-      }
-      return item;
+  // Замена всех категорий конкретного банка за выбранный месяц (при загрузке скриншота)
+  replaceBankMonthCategories(bankId, monthKey, newItems) {
+    const targetMonth = monthKey || this.getCurrentMonthKey();
+    let list = this.getAllStoredCategories();
+    list = list.filter(c => !(c.bankId === bankId && (c.month || this.getCurrentMonthKey()) === targetMonth));
+    newItems.forEach(item => {
+      list.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        bankId,
+        category: String(item.category).trim(),
+        percent: Number(item.percent) || 1,
+        limit: 0,
+        month: targetMonth
+      });
     });
     this.saveActiveCategories(list);
   },
 
-  // --- Настройки ИИ ---
+  removeActiveCategory(id) {
+    const list = this.getAllStoredCategories().filter(c => c.id !== id);
+    this.saveActiveCategories(list);
+  },
+
+  clearBankMonth(bankId, monthKey) {
+    const list = this.getAllStoredCategories().filter(c => !(c.bankId === bankId && (c.month || this.getCurrentMonthKey()) === monthKey));
+    this.saveActiveCategories(list);
+  },
+
+  clearMonth(monthKey) {
+    const list = this.getAllStoredCategories().filter(c => (c.month || this.getCurrentMonthKey()) !== monthKey);
+    this.saveActiveCategories(list);
+  },
+
+  // --- МАГАЗИНЫ ---
+  getAllShops() {
+    const raw = localStorage.getItem(this.KEYS.CUSTOM_SHOPS);
+    const custom = raw ? JSON.parse(raw) : [];
+    const customMap = new Map(custom.map(s => [s.id, s]));
+    const merged = DEFAULT_SHOPS.map(s => customMap.has(s.id) ? customMap.get(s.id) : s);
+    custom.forEach(s => {
+      if (!DEFAULT_SHOPS.some(d => d.id === s.id)) merged.push(s);
+    });
+    return merged;
+  },
+
+  saveCustomShop(shop) {
+    const raw = localStorage.getItem(this.KEYS.CUSTOM_SHOPS);
+    const custom = raw ? JSON.parse(raw) : [];
+    const idx = custom.findIndex(s => s.id === shop.id);
+    if (idx >= 0) custom[idx] = shop;
+    else custom.push(shop);
+    localStorage.setItem(this.KEYS.CUSTOM_SHOPS, JSON.stringify(custom));
+  },
+
+  deleteCustomShop(shopId) {
+    const raw = localStorage.getItem(this.KEYS.CUSTOM_SHOPS);
+    const custom = raw ? JSON.parse(raw) : [];
+    localStorage.setItem(this.KEYS.CUSTOM_SHOPS, JSON.stringify(custom.filter(s => s.id !== shopId)));
+  },
+
+  getFavoriteIds() {
+    const raw = localStorage.getItem(this.KEYS.FAVORITE_SHOPS);
+    return raw ? JSON.parse(raw) : DEFAULT_SHOPS.filter(s => s.favorite).map(s => s.id);
+  },
+
+  toggleFavorite(shopId) {
+    const favs = new Set(this.getFavoriteIds());
+    if (favs.has(shopId)) favs.delete(shopId);
+    else favs.add(shopId);
+    localStorage.setItem(this.KEYS.FAVORITE_SHOPS, JSON.stringify([...favs]));
+  },
+
+  // --- ПРАВИЛА БАНКОВ (МСС) ---
+  getBankRules() {
+    const raw = localStorage.getItem(this.KEYS.CUSTOM_BANK_RULES);
+    const custom = raw ? JSON.parse(raw) : {};
+    const merged = JSON.parse(JSON.stringify(DEFAULT_BANK_RULES));
+    for (const [bankId, bankData] of Object.entries(custom)) {
+      if (!merged[bankId]) merged[bankId] = bankData;
+      else Object.assign(merged[bankId].categories, bankData.categories);
+    }
+    return merged;
+  },
+
+  saveBankCategoryRule(bankId, categoryName, mccArray) {
+    const raw = localStorage.getItem(this.KEYS.CUSTOM_BANK_RULES);
+    const custom = raw ? JSON.parse(raw) : {};
+    if (!custom[bankId]) {
+      const base = DEFAULT_BANK_RULES[bankId] || { name: bankId, color: '#333', textColor: '#FFF', categories: {} };
+      custom[bankId] = { name: base.name, color: base.color, textColor: base.textColor, categories: {} };
+    }
+    custom[bankId].categories[categoryName] = mccArray;
+    localStorage.setItem(this.KEYS.CUSTOM_BANK_RULES, JSON.stringify(custom));
+  },
+
+  // --- НАСТРОЙКИ API ---
   getApiSettings() {
-    return JSON.parse(localStorage.getItem(this.KEYS.API_SETTINGS) || '{"provider":"openai_compat","endpoint":"","apiKey":"","model":""}');
+    const raw = localStorage.getItem(this.KEYS.API_SETTINGS);
+    return raw ? JSON.parse(raw) : { endpoint: '', apiKey: '', model: 'gpt-4o-mini' };
   },
 
   saveApiSettings(settings) {
