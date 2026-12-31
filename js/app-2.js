@@ -49,29 +49,40 @@ Object.assign(App, {
   },
 
   async handleScreenshotUpload(inputEl, mode) {
-    const file = inputEl.files[0];
-    if (!file) return;
-    const statusEl = document.getElementById(mode === 'active' ? 'cards-ai-status' : 'opt-ai-status');
-    statusEl.textContent = 'Нейросеть анализирует скриншот...';
+    const files = Array.from(inputEl.files || []);
+    if (files.length === 0) return;
 
-    try {
-      const parsed = await AIVision.analyzeScreenshot(file, mode);
-      if (mode === 'active') {
-        parsed.items.forEach(item => Storage.addActiveCategory(parsed.bankId, item.category, item.percent));
-        statusEl.textContent = `Добавлено категорий: ${parsed.items.length}`;
-        this.renderCardsTab();
-        this.renderCashierTab();
-      } else {
-        parsed.items.forEach(item => this.optimizerOffers.push({ bankId: parsed.bankId, category: item.category, percent: item.percent }));
-        statusEl.textContent = `Распознано предложений: ${parsed.items.length}`;
-        this.renderOptimizerTab();
+    const statusEl = document.getElementById(mode === 'active' ? 'cards-ai-status' : 'opt-ai-status');
+    let totalAdded = 0;
+
+    for (let i = 0; i < files.length; i++) {
+      statusEl.textContent = `Анализ скриншота ${i + 1} из ${files.length}...`;
+      try {
+        const parsed = await AIVision.analyzeScreenshot(files[i], mode);
+        if (mode === 'active') {
+          parsed.items.forEach(item => Storage.addActiveCategory(parsed.bankId, item.category, item.percent));
+          this.renderCardsTab();
+          this.renderCashierTab();
+        } else {
+          parsed.items.forEach(item => this.optimizerOffers.push({
+            bankId: parsed.bankId,
+            category: item.category,
+            percent: item.percent
+          }));
+          this.renderOptimizerTab();
+        }
+        totalAdded += parsed.items.length;
+      } catch (err) {
+        console.warn(`Ошибка файла ${files[i].name}:`, err);
       }
-    } catch (err) {
-      statusEl.textContent = `Ошибка: ${err.message}`;
-    } finally {
-      inputEl.value = '';
     }
+
+    statusEl.textContent = totalAdded > 0
+      ? `Готово! Распознано категорий: ${totalAdded} (из ${files.length} фото)`
+      : 'Не удалось прочитать категории. Попробуйте более чёткие скриншоты.';
+    inputEl.value = '';
   },
+
 
   renderOptimizerTab() {
     const bankSelect = document.getElementById('opt-bank');
