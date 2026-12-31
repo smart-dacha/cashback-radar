@@ -3,7 +3,7 @@ const AIVision = {
   GIGACHAT_PROXY_URL: 'https://' + 'functions.yandexcloud.net/d4eplorss3n84187u11j',
 
   async analyzeScreenshot(file, mode) {
-    // 1. Онлайн-режим: отправка скриншота в GigaChat-Pro через ваш шлюз
+    let gigaError = '';
     if (navigator.onLine) {
       try {
         const base64 = await this.fileToBase64(file);
@@ -17,8 +17,11 @@ const AIVision = {
           })
         });
 
+        const rawText = await response.text();
+        console.log('Ответ GigaChat:', response.status, rawText);
+
         if (response.ok) {
-          const data = await response.json();
+          const data = JSON.parse(rawText);
           if (data && Array.isArray(data.items) && data.items.length > 0) {
             return {
               bankId: data.bankId || 'tbank',
@@ -28,14 +31,21 @@ const AIVision = {
               }))
             };
           }
+        } else {
+          gigaError = ` (GigaChat ${response.status}: ${rawText})`;
         }
       } catch (e) {
-        console.warn('GigaChat недоступен, переключаюсь на офлайн-OCR:', e);
+        console.warn('GigaChat ошибка:', e);
+        gigaError = ` (${e.message})`;
       }
     }
 
-    // 2. Офлайн-режим: локальный OCR прямо в браузере (если нет интернета)
-    return await this.fallbackLocalOCR(file);
+    // Резервный офлайн-режим: локальный OCR прямо в браузере
+    try {
+      return await this.fallbackLocalOCR(file);
+    } catch (ocrErr) {
+      throw new Error(ocrErr.message + gigaError);
+    }
   },
 
   fileToBase64(file) {
@@ -53,7 +63,7 @@ const AIVision = {
         const s = document.createElement('script');
         s.src = 'https://' + 'cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
         s.onload = resolve;
-        s.onerror = () => reject(new Error('Нет интернета для офлайн-распознавания'));
+        s.onerror = () => reject(new Error('Нет интернета для офлайн-OCR'));
         document.body.appendChild(s);
       });
     }
@@ -77,12 +87,16 @@ const AIVision = {
     const items = [];
     const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
     for (const line of lines) {
-      const match = line.match(/([А-Яа-яЁёA-Za-z\s\-]{3,30})\s+(\d{1,2}(?:[.,]\d)?)\s*%/);
-      if (match) {
-        items.push({
-          category: match[1].trim(),
-          percent: parseFloat(match[2].replace(',', '.'))
-        });
+      // Формат 1: "Супермаркеты 5%"
+      let m = line.match(/^([А-Яа-яЁёA-Za-z\s\-]{3,35})\s+(\d{1,2}(?:[.,]\d)?)\s*%/);
+      if (m) {
+        items.push({ category: m[1].trim(), percent: parseFloat(m[2].replace(',', '.')) });
+        continue;
+      }
+      // Формат 2: "5% Супермаркеты"
+      m = line.match(/(\d{1,2}(?:[.,]\d)?)\s*%\s+([А-Яа-яЁёA-Za-z\s\-]{3,35})/);
+      if (m) {
+        items.push({ category: m[2].trim(), percent: parseFloat(m[1].replace(',', '.')) });
       }
     }
 
