@@ -47,6 +47,25 @@ const App = {
   renderCashierTab() {
     const favContainer = document.getElementById('favorite-shops-grid');
     const shops = Storage.getShops().filter(s => s.favorite);
+    
+    let alertBanner = document.getElementById('month-update-banner');
+    if (!alertBanner) {
+      alertBanner = document.createElement('div');
+      alertBanner.id = 'month-update-banner';
+      favContainer.parentNode.insertBefore(alertBanner, favContainer);
+    }
+    if (Storage.getActiveCategories().length === 0) {
+      alertBanner.innerHTML = `
+        <div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; border-radius:14px; padding:12px 14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div style="font-size:12px; line-height:1.4;">
+            <b>Актуализируйте категории!</b><br>На ${Storage.formatMonthName(Storage.getCurrentMonthKey())} ещё не выбраны карты.
+          </div>
+          <button onclick="App.switchTab('cards')" style="background:#d97706 !important; color:#fff !important; font-size:12px; padding:8px 12px; white-space:nowrap;">Загрузить</button>
+        </div>
+      `;
+    } else {
+      alertBanner.innerHTML = '';
+    }
 
     favContainer.innerHTML = shops.map(shop => {
       const res = Matcher.findBestCards(shop.name);
