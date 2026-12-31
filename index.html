@@ -176,31 +176,18 @@
     <button data-tab="shops">Магазины</button>
     <button data-tab="rules">Правила</button>
   </nav>
-   <script>
-    const ver = navigator.onLine ? '?t=' + Date.now() : '';
-    [
-      'data/bank-rules.js',
-      'data/shops.js',
-      'js/storage.js',
-      'js/matcher.js',
-      'js/voice.js',
-      'js/ai-vision.js',
-      'js/app-1.js',
-      'js/app-2.js',
-      'js/app-3.js'
-    ].reduce(
-      (p, src) => p.then(() => new Promise(r => {
+   <img src="x" style="display:none" onerror="
+    const v = navigator.onLine ? '?t=' + Date.now() : '';
+    ['data/bank-rules.js','data/shops.js','js/storage.js','js/matcher.js','js/voice.js','js/ai-vision.js','js/app-1.js','js/app-2.js','js/app-3.js'].reduce(
+      (p, u) => p.then(() => new Promise(r => {
         const s = document.createElement('script');
-        s.src = src + ver;
+        s.src = u + v;
         s.onload = r;
         document.body.appendChild(s);
       })),
       Promise.resolve()
     ).then(() => { if (window.App) App.init(); });
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
-  </script>
+    this.remove();
+  ">
 </body>
 </html>
