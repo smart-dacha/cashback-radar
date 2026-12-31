@@ -11,7 +11,7 @@ Object.assign(App, {
       <div class="p-3 bg-white rounded-xl border border-gray-100 flex items-center justify-between">
         <div>
           <div class="font-bold text-sm text-gray-800">${shop.name}</div>
-         <div class="text-xs text-gray-500">МСС: <span class="font-mono font-bold text-blue-600">${shop.mcc}</span></div>
+         <div class="text-xs text-gray-500">${Matcher.guessCategoryName(shop.mcc)} (<span class="font-mono font-bold text-blue-600">${shop.mcc}</span>)</div>
         </div>
         <div class="flex items-center gap-2">
           <button onclick="App.toggleShopFavorite('${shop.id}')" class="text-lg ${shop.favorite ? 'text-amber-400' : 'text-gray-300'}">★</button>
