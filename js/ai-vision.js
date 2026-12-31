@@ -1,124 +1,109 @@
 // js/ai-vision.js
 const AIVision = {
-  // Конвертация загруженного файла в Base64
+  GIGACHAT_PROXY_URL: 'https://' + 'functions.yandexcloud.net/d4eplorss3n84187u11j',
+
+  async analyzeScreenshot(file, mode) {
+    // 1. Онлайн-режим: отправка скриншота в GigaChat-Pro через ваш шлюз
+    if (navigator.onLine) {
+      try {
+        const base64 = await this.fileToBase64(file);
+        const response = await fetch(this.GIGACHAT_PROXY_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: base64,
+            mimeType: file.type || 'image/jpeg',
+            mode: mode
+          })
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          if (data && Array.isArray(data.items) && data.items.length > 0) {
+            return {
+              bankId: data.bankId || 'tbank',
+              items: data.items.map(i => ({
+                category: String(i.category).trim(),
+                percent: Number(i.percent) || 1
+              }))
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('GigaChat недоступен, переключаюсь на офлайн-OCR:', e);
+      }
+    }
+
+    // 2. Офлайн-режим: локальный OCR прямо в браузере (если нет интернета)
+    return await this.fallbackLocalOCR(file);
+  },
+
   fileToBase64(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
+      reader.onload = () => resolve(reader.result.split(',')[1]);
       reader.onerror = reject;
       reader.readAsDataURL(file);
     });
   },
 
-  // Универсальный запрос к OpenAI-совместимому Vision API (OpenRouter, VseGPT, Yandex/GigaChat прокси и др.)
-  async analyzeScreenshot(file, mode = 'active') {
-    const settings = Storage.getApiSettings();
-    if (!settings.apiKey || !settings.endpoint) {
-      throw new Error('Не настроен API-ключ или Endpoint в разделе Настройки');
+  async fallbackLocalOCR(file) {
+    if (!window.Tesseract) {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://' + 'cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Нет интернета для офлайн-распознавания'));
+        document.body.appendChild(s);
+      });
     }
 
-    const base64Image = await this.fileToBase64(file);
+    const worker = await Tesseract.createWorker('rus');
+    const ret = await worker.recognize(file);
+    await worker.terminate();
 
-    const promptText = mode === 'active'
-      ? `Ты финансовый парсер. На скриншоте экран приложения российского банка с категориями кэшбэка.
-Верни ТОЛЬКО валидный JSON без markdown-обертки:
-{
-  "bankId": "tbank | alfa | sber | ozon | yandex | vtb",
-  "items": [
-    {"category": "Название категории", "percent": 5}
-  ]
-}`
-      : `Ты финансовый парсер. На скриншоте экран ВЫБОРА категорий кэшбэка в начале месяца (предложенные варианты).
-Распознай банк и ВСЕ предложенные категории с процентами. Верни ТОЛЬКО валидный JSON без markdown-обертки:
-{
-  "bankId": "tbank | alfa | sber | ozon | yandex | vtb",
-  "items": [
-    {"category": "Название категории", "percent": 5}
-  ]
-}`;
-
-    const response = await fetch(settings.endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${settings.apiKey}`
-      },
-      body: JSON.stringify({
-        model: settings.model || 'gpt-4o-mini',
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: promptText },
-              { type: 'image_url', image_url: { url: base64Image } }
-            ]
-          }
-        ],
-        temperature: 0.1
-      })
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`Ошибка API (${response.status}): ${errText}`);
-    }
-
-    const data = await response.json();
-    const rawContent = data.choices[0].message.content.trim();
-    const cleanJson = rawContent.replace(/^```json/i, '').replace(/```$/i, '').trim();
-    return JSON.parse(cleanJson);
+    return this.parseRawOcrText(ret.data.text || '');
   },
 
-  // Парсинг текстовых правил МСС-кодов банка (например, скопированных из PDF тарифов)
+  parseRawOcrText(text) {
+    const lower = text.toLowerCase();
+    let bankId = 'tbank';
+    if (lower.includes('альфа') || lower.includes('alfa')) bankId = 'alfa';
+    else if (lower.includes('сбер') || lower.includes('спасибо')) bankId = 'sber';
+    else if (lower.includes('озон') || lower.includes('ozon')) bankId = 'ozon';
+    else if (lower.includes('яндекс') || lower.includes('пэй')) bankId = 'yandex';
+    else if (lower.includes('втб')) bankId = 'vtb';
+
+    const items = [];
+    const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+    for (const line of lines) {
+      const match = line.match(/([А-Яа-яЁёA-Za-z\s\-]{3,30})\s+(\d{1,2}(?:[.,]\d)?)\s*%/);
+      if (match) {
+        items.push({
+          category: match[1].trim(),
+          percent: parseFloat(match[2].replace(',', '.'))
+        });
+      }
+    }
+
+    if (items.length === 0) {
+      throw new Error('Не удалось прочитать категории со скриншота.');
+    }
+    return { bankId, items };
+  },
+
   async parseBankRulesText(bankId, rawText) {
-    const settings = Storage.getApiSettings();
-    if (!settings.apiKey || !settings.endpoint) {
-      // Фолбэк без нейросети: простой регулярный парсер если пользователь вставил текст вида "Развлечения: 7832, 7922"
-      return this.fallbackRegexRulesParser(rawText);
-    }
-
-    const prompt = `Извлеки из текста правила соответствия категорий кэшбэка и 4-значных МСС-кодов для банка.
-Верни ТОЛЬКО валидный JSON формата:
-{
-  "Название категории 1": ["5411", "5499"],
-  "Название категории 2": ["5814"]
-}
-Текст правил:
-${rawText}`;
-
-    const response = await fetch(settings.endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${settings.apiKey}`
-      },
-      body: JSON.stringify({
-        model: settings.model || 'gpt-4o-mini',
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.1
-      })
-    });
-
-    if (!response.ok) throw new Error('Ошибка распознавания правил');
-    const data = await response.json();
-    const rawContent = data.choices[0].message.content.trim();
-    const cleanJson = rawContent.replace(/^```json/i, '').replace(/```$/i, '').trim();
-    return JSON.parse(cleanJson);
-  },
-
-  // Локальный парсер без ИИ (работает офлайн и бесплатно)
-  fallbackRegexRulesParser(text) {
     const result = {};
-    const lines = text.split('\n');
-    lines.forEach(line => {
+    const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
+    for (const line of lines) {
       const mccs = line.match(/\b\d{4}\b/g);
       if (mccs && mccs.length > 0) {
-        const catName = line.split(/[:—–-]/)[0].replace(/\b\d{4}\b/g, '').trim();
-        if (catName.length > 2) {
+        const catName = line.replace(/\b\d{4}\b/g, '').replace(/[:\-–,;()]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (catName.length >= 2) {
           result[catName] = [...new Set(mccs)];
         }
       }
-    });
+    }
     return result;
   }
 };
