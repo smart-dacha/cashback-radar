@@ -3,25 +3,23 @@ const AIVision = {
   GIGACHAT_PROXY_URL: 'https://' + 'functions.yandexcloud.net/d4eplorss3n84187u11j',
 
   async analyzeScreenshot(file, mode) {
-    let gigaError = '';
-    if (navigator.onLine) {
+    // 1. Быстро считываем текст со скриншота прямо в браузере (0 сетевых задержек)
+    const rawOcrText = await this.extractTextFromImage(file);
+
+    // 2. Если есть интернет — отдаем сырой текст в GigaChat для умного разбора и очистки
+    if (navigator.onLine && rawOcrText.trim().length > 3) {
       try {
-        const base64 = await this.fileToBase64(file);
         const response = await fetch(this.GIGACHAT_PROXY_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            imageBase64: base64,
-            mimeType: file.type || 'image/jpeg',
-            mode: mode
-          })
+          body: JSON.stringify({ ocrText: rawOcrText, mode: mode })
         });
 
-        const rawText = await response.text();
-        console.log('Ответ GigaChat:', response.status, rawText);
+        const ans = await response.text();
+        console.log('Ответ GigaChat:', response.status, ans);
 
         if (response.ok) {
-          const data = JSON.parse(rawText);
+          const data = JSON.parse(ans);
           if (data && Array.isArray(data.items) && data.items.length > 0) {
             return {
               bankId: data.bankId || 'tbank',
@@ -31,50 +29,23 @@ const AIVision = {
               }))
             };
           }
-        } else {
-          gigaError = ` (GigaChat ${response.status}: ${rawText})`;
         }
       } catch (e) {
-        console.warn('GigaChat ошибка:', e);
-        gigaError = ` (${e.message})`;
+        console.warn('GigaChat недоступен, использую локальный парсер:', e);
       }
     }
 
-    // Резервный офлайн-режим: локальный OCR прямо в браузере
-    try {
-      return await this.fallbackLocalOCR(file);
-    } catch (ocrErr) {
-      throw new Error(ocrErr.message + gigaError);
-    }
+    // 3. Офлайн-запасной вариант: локальный разбор текста
+    return this.parseRawOcrText(rawOcrText);
   },
 
-   fileToBase64(file) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      const url = URL.createObjectURL(file);
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        const maxW = 1024;
-        const scale = img.width > maxW ? maxW / img.width : 1;
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.8).split(',')[1]);
-      };
-      img.onerror = reject;
-      img.src = url;
-    });
-  },
-
-
-  async fallbackLocalOCR(file) {
+  async extractTextFromImage(file) {
     if (!window.Tesseract) {
       await new Promise((resolve, reject) => {
         const s = document.createElement('script');
         s.src = 'https://' + 'cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
         s.onload = resolve;
-        s.onerror = () => reject(new Error('Нет интернета для офлайн-OCR'));
+        s.onerror = () => reject(new Error('Не удалось загрузить движок чтения текста'));
         document.body.appendChild(s);
       });
     }
@@ -82,11 +53,10 @@ const AIVision = {
     const worker = await Tesseract.createWorker('rus');
     const ret = await worker.recognize(file);
     await worker.terminate();
-
-    return this.parseRawOcrText(ret.data.text || '');
+    return ret.data.text || '';
   },
 
-    parseRawOcrText(text) {
+  parseRawOcrText(text) {
     const lower = text.toLowerCase();
     let bankId = 'tbank';
     if (lower.includes('альфа') || lower.includes('alfa')) bankId = 'alfa';
@@ -99,7 +69,6 @@ const AIVision = {
     const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      // 1. В одной строке: "Супермаркеты 5%" или "5% Супермаркеты"
       let m = line.match(/^([А-Яа-яЁёA-Za-z\s\-]{3,35})\s+(\d{1,2}(?:[.,]\d)?)\s*%/) ||
               line.match(/(\d{1,2}(?:[.,]\d)?)\s*%\s+([А-Яа-яЁёA-Za-z\s\-]{3,35})/);
       if (m) {
@@ -110,7 +79,6 @@ const AIVision = {
         });
         continue;
       }
-      // 2. Процент на отдельной строке ("7%"), а категория на следующей ("Продукты")
       const pctOnly = line.match(/^(\d{1,2}(?:[.,]\d)?)\s*%$/);
       if (pctOnly && lines[i + 1]) {
         const nextLine = lines[i + 1].replace(/[^А-Яа-яЁёA-Za-z\s\-]/g, '').trim();
@@ -126,7 +94,6 @@ const AIVision = {
     }
     return { bankId, items };
   },
-
 
   async parseBankRulesText(bankId, rawText) {
     const result = {};
