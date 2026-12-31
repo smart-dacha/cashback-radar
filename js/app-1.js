@@ -61,7 +61,7 @@ const App = {
           <div class="font-semibold text-gray-800 text-sm truncate w-full">${shop.name}</div>
           <div class="mt-2 flex items-center justify-between w-full">
             ${badge}
-           <span class="text-[10px] text-gray-400">MCC ${shop.mcc}</span>
+           <span class="text-[10px] text-gray-400">${best ? best.category : Matcher.guessCategoryName(shop.mcc)} (${shop.mcc})</span>
           </div>
         </button>
       `;
