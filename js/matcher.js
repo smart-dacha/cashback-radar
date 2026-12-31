@@ -48,8 +48,8 @@ const Matcher = {
           category: cat.category,
           percent: cat.percent,
           limit: cat.limit,
-          note: cat.note || '',
-          cardName: cat.cardName || '',
+          note: active.note || '',
+          cardName: active.cardName || '',
           mcc: shop.mcc
         });
       }
