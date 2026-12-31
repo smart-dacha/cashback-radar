@@ -52,7 +52,6 @@ const Matcher = {
           cardName: cat.cardName || '',
           mcc: shop.mcc
         });
-
       }
     });
 
