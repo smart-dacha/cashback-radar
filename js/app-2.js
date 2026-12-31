@@ -1,6 +1,6 @@
-﻿// js/app-2.js
+// js/app-2.js
 Object.assign(App, {
-    renderCardsTab() {
+  renderCardsTab() {
     const listEl = document.getElementById('active-categories-list');
     const items = Storage.getActiveCategories();
     const rules = Storage.getBankRules();
@@ -10,7 +10,7 @@ Object.assign(App, {
       return;
     }
 
-    // Группируем по банкам
+    // Группируем категории по банкам
     const grouped = {};
     items.forEach(item => {
       if (!grouped[item.bankId]) grouped[item.bankId] = [];
@@ -52,15 +52,33 @@ Object.assign(App, {
     }).join('');
   },
 
+  removeActiveCategory(id) {
+    Storage.removeActiveCategory(id);
+    this.renderCardsTab();
+    this.renderCashierTab();
+  },
+
+  promptCategoryLimit(id) {
+    const items = Storage.getActiveCategories();
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    const val = prompt(`Месячный лимит кэшбэка в рублях для «${item.category}» (0 — без лимита):`, item.limit || 0);
+    if (val !== null) {
+      item.limit = Math.max(0, Number(val) || 0);
+      Storage.saveActiveCategories(items);
+      this.renderCardsTab();
+    }
+  },
 
   handleAddActiveCategory(e) {
     e.preventDefault();
     const bankId = document.getElementById('add-cat-bank').value;
     const category = document.getElementById('add-cat-name').value.trim();
-    const percent = document.getElementById('add-cat-percent').value;
+    const percent = parseFloat(document.getElementById('add-cat-percent').value);
     if (!category || !percent) return;
+
     Storage.addActiveCategory(bankId, category, percent);
-    document.getElementById('add-cat-name').value = '';
+    e.target.reset();
     this.renderCardsTab();
     this.renderCashierTab();
   },
@@ -100,25 +118,18 @@ Object.assign(App, {
     inputEl.value = '';
   },
 
-
+  // --- ВКЛАДКА 3: ОПТИМИЗАТОР ВЫБОРА ---
   renderOptimizerTab() {
-    const bankSelect = document.getElementById('opt-bank');
-    const rules = Storage.getBankRules();
-    bankSelect.innerHTML = Object.values(rules).map(b => `<option value="${b.id}">${b.name}</option>`).join('');
-
     const poolEl = document.getElementById('opt-offers-pool');
-    if (this.optimizerOffers.length === 0) {
-      poolEl.innerHTML = `<div class="text-xs text-gray-400">Добавьте предложенные банками категории для расчета.</div>`;
-      return;
-    }
-
-    poolEl.innerHTML = this.optimizerOffers.map((o, idx) => {
-      const bank = rules[o.bankId] || { name: o.bankId };
+    const rules = Storage.getBankRules();
+    poolEl.innerHTML = this.optimizerOffers.map((off, idx) => {
+      const bank = rules[off.bankId] || { name: off.bankId, color: '#6B7280', textColor: '#FFF' };
       return `
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-gray-100 text-gray-800">
-          <b>${bank.name}</b>: ${o.category} (${o.percent}%)
-          <button onclick="App.optimizerOffers.splice(${idx}, 1); App.renderOptimizerTab();" class="text-red-500 ml-1">×</button>
-        </span>`;
+        <span style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:99px; font-size:12px; font-weight:700; background:${bank.color}; color:${bank.textColor};">
+          ${bank.name}: ${off.category} ${off.percent}%
+          <button onclick="App.removeOptimizerOffer(${idx})" style="background:none !important; border:none !important; color:inherit !important; padding:0 2px !important; font-weight:800;">✕</button>
+        </span>
+      `;
     }).join('');
   },
 
@@ -126,47 +137,57 @@ Object.assign(App, {
     e.preventDefault();
     const bankId = document.getElementById('opt-bank').value;
     const category = document.getElementById('opt-cat').value.trim();
-    const percent = Number(document.getElementById('opt-percent').value);
+    const percent = parseFloat(document.getElementById('opt-percent').value);
     if (!category || !percent) return;
+
     this.optimizerOffers.push({ bankId, category, percent });
-    document.getElementById('opt-cat').value = '';
+    e.target.reset();
+    this.renderOptimizerTab();
+  },
+
+  removeOptimizerOffer(idx) {
+    this.optimizerOffers.splice(idx, 1);
     this.renderOptimizerTab();
   },
 
   runOptimization() {
-    const limit = Number(document.getElementById('opt-limit').value) || 4;
-    const bestCombo = Matcher.optimizeMonthSelection(this.optimizerOffers, limit);
+    const limit = parseInt(document.getElementById('opt-limit').value, 10) || 4;
+    const selected = Matcher.optimizeMonthSelection(this.optimizerOffers, limit);
     const rules = Storage.getBankRules();
     const resEl = document.getElementById('opt-result');
 
-    if (bestCombo.length === 0) {
-      resEl.innerHTML = `<div class="text-sm text-gray-500">Нет данных для расчета.</div>`;
+    if (selected.length === 0) {
+      resEl.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:13px; padding:16px;">Добавьте варианты категорий из банков выше</div>';
       return;
     }
 
-    resEl.innerHTML = `
-      <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
-        <div class="font-bold text-emerald-900 text-sm mb-2">Оптимальный выбор без пересечения МСС:</div>
-        <div class="space-y-1.5">
-          ${bestCombo.map(item => {
-            const bank = rules[item.bankId] || { name: item.bankId, color: '#333' };
-            return `<div class="flex justify-between items-center text-xs bg-white p-2 rounded-lg shadow-sm">
-              <span><b style="color:${bank.color === '#FFDD2D' ? '#B45309' : bank.color}">${bank.name}</b> — ${item.category}</span>
-              <span class="font-bold">${item.percent}%</span>
-            </div>`;
-          }).join('')}
+    const byBank = {};
+    selected.forEach(s => {
+      if (!byBank[s.bankId]) byBank[s.bankId] = [];
+      byBank[s.bankId].push(s);
+    });
+
+    resEl.innerHTML = Object.entries(byBank).map(([bankId, list]) => {
+      const bank = rules[bankId] || { name: bankId, color: '#333', textColor: '#FFF' };
+      return `
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:14px; margin-bottom:10px;">
+          <div style="font-weight:800; font-size:14px; color:${bank.color}; margin-bottom:8px;">${bank.name}</div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            ${list.map(i => `<div style="display:flex; justify-content:space-between; font-size:13px;"><span>✓ ${i.category}</span><span style="font-weight:800;">${i.percent}%</span></div>`).join('')}
+          </div>
         </div>
-        <button onclick="App.applyOptimizedSelection()" class="mt-3 w-full py-2 bg-emerald-600 text-white rounded-lg text-xs font-bold">
-          Применить этот набор
-        </button>
-      </div>`;
+      `;
+    }).join('') + `
+      <button onclick="App.applyOptimizedSelection()" class="btn-green w-full" style="margin-top:8px;">Применить этот набор в «Мои карты»</button>
+    `;
+    this.lastOptimizedSelection = selected;
   },
 
   applyOptimizedSelection() {
-    const limit = Number(document.getElementById('opt-limit').value) || 4;
-    Matcher.optimizeMonthSelection(this.optimizerOffers, limit)
-      .forEach(item => Storage.addActiveCategory(item.bankId, item.category, item.percent));
-    alert('Категории сохранены!');
-    this.switchTab('cards');
+    if (!this.lastOptimizedSelection) return;
+    this.lastOptimizedSelection.forEach(s => Storage.addActiveCategory(s.bankId, s.category, s.percent));
+    alert('Оптимальные категории добавлены в «Мои карты»!');
+    this.renderCardsTab();
+    this.renderCashierTab();
   }
 });
