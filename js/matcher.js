@@ -1,5 +1,35 @@
-// js/matcher.js
+// js/matcher.js — ЧАСТЬ 1 из 2
 const Matcher = {
+  // Умный поиск МСС-кодов категории с учётом синонимов и формулировок разных банков
+  getCategoryMccs(bank, categoryName) {
+    if (!bank || !bank.categories) return [];
+    if (bank.categories[categoryName]) return bank.categories[categoryName];
+
+    const norm = String(categoryName || '').toLowerCase().replace(/[^а-яёa-z0-9\s]/g, '').trim();
+    if (!norm) return [];
+
+    const synonyms = {
+      'спортивные товары': 'спорттовары',
+      'одежда и обувь': 'одежда',
+      'медицинские услуги': 'здоровье',
+      'электроника и бытовая техника': 'техника',
+      'связь интернет и тв': 'связь и телеком',
+      'подарки и творчество': 'развлечения',
+      'афиши в городе': 'развлечения',
+      'супермаркеты в городе': 'супермаркеты',
+      'топливо в городе': 'топливо'
+    };
+    const mapped = synonyms[norm] || norm;
+
+    for (const [key, codes] of Object.entries(bank.categories)) {
+      const kNorm = key.toLowerCase().replace(/[^а-яёa-z0-9\s]/g, '').trim();
+      if (kNorm === norm || kNorm === mapped || kNorm.includes(mapped) || mapped.includes(kNorm)) {
+        return codes;
+      }
+    }
+    return [];
+  },
+
   // Поиск лучших карт под запрос (название магазина или 4-значный МСС)
   findBestCards(query) {
     const q = String(query || '').trim().toLowerCase();
@@ -40,7 +70,7 @@ const Matcher = {
       const bank = rules[active.bankId];
       if (!bank) return;
 
-      const bankMccList = bank.categories[active.category] || [];
+      const bankMccList = this.getCategoryMccs(bank, active.category);
       const isAllPurchases = active.category.toLowerCase().includes('все покупки');
 
       if (bankMccList.includes(targetMcc) || isAllPurchases) {
@@ -62,19 +92,19 @@ const Matcher = {
     matches.sort((a, b) => b.percent - a.percent);
     return { shop: matchedShop, matches };
   },
-
-  // Умный подбор с учётом уже выбранных карт И сравнением невыбранных вариантов между собой (процент + лимит + слоты)
+  // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
+  // js/matcher.js — ЧАСТЬ 2 из 2
   evaluateOffersWithExisting(offers, existingActiveCats, defaultLimitPerBank = 4, bankLimitsMap = {}) {
     const rules = Storage.getBankRules();
 
     // 1. Фиксируем уже выбранные категории и занятые ими МСС из «Моих карт»
-    const fixedMccs = new Map(); // mcc -> { bankId, bankName, category, percent, limit }
+    const fixedMccs = new Map();
     const existingCountByBank = {};
 
     existingActiveCats.forEach(act => {
       existingCountByBank[act.bankId] = (existingCountByBank[act.bankId] || 0) + 1;
       const bank = rules[act.bankId] || { name: act.bankId };
-      const mccs = (bank.categories && bank.categories[act.category]) ? bank.categories[act.category] : [];
+      const mccs = this.getCategoryMccs(bank, act.category);
       mccs.forEach(m => {
         const prev = fixedMccs.get(m);
         if (!prev || act.percent > prev.percent || (act.percent === prev.percent && (act.limit || 0) > (prev.limit || 0))) {
@@ -89,11 +119,10 @@ const Matcher = {
       });
     });
 
-    // 2. Обогащаем невыбранные предложения и сортируем по выгоде:
-    // сначала по проценту, затем по лимиту, затем по наличию свободных слотов в банке
+    // 2. Обогащаем невыбранные предложения и сортируем по выгоде
     const enriched = offers.map((off, index) => {
       const bank = rules[off.bankId] || { name: off.bankId };
-      const mccs = (bank.categories && bank.categories[off.category]) ? bank.categories[off.category] : [];
+      const mccs = this.getCategoryMccs(bank, off.category);
       const limitForBank = bankLimitsMap[off.bankId] || defaultLimitPerBank;
       const freeSlots = Math.max(0, limitForBank - (existingCountByBank[off.bankId] || 0));
       return { ...off, origIndex: index, mccs, freeSlots };
@@ -105,8 +134,7 @@ const Matcher = {
       return b.freeSlots - a.freeSlots;
     });
 
-    // Карта МСС среди уже рекомендованных в этом расчёте вариантов (из других невыбранных банков)
-    const pickedOffersMccs = new Map(); // mcc -> { bankId, bankName, category, percent, limit }
+    const pickedOffersMccs = new Map();
     const addedCountByBank = {};
     const evaluated = [];
 
@@ -117,7 +145,6 @@ const Matcher = {
       const newlyPicked = addedCountByBank[item.bankId] || 0;
       const remainingSlots = Math.max(0, limitForBank - alreadyUsed);
 
-      // А. Уже выбрано в этом же банке
       const sameInBank = existingActiveCats.find(
         act => act.bankId === item.bankId && act.category.toLowerCase() === item.category.toLowerCase()
       );
@@ -130,7 +157,7 @@ const Matcher = {
         continue;
       }
 
-      // Б. Проверяем пересечение МСС с уже выбранными в «Моих картах»
+      // Проверяем пересечение МСС с уже выбранными в «Моих картах»
       let fixedConflict = null;
       for (const m of item.mccs) {
         if (fixedMccs.has(m)) {
@@ -154,7 +181,7 @@ const Matcher = {
         }
       }
 
-      // В. Проверяем пересечение МСС с более выгодным невыбранным вариантом из другого банка
+      // Проверяем пересечение МСС с более выгодным невыбранным вариантом из другого банка
       let offerConflict = null;
       for (const m of item.mccs) {
         if (pickedOffersMccs.has(m)) {
@@ -178,7 +205,6 @@ const Matcher = {
         continue;
       }
 
-      // Г. Проверяем лимит свободных слотов банка
       if (newlyPicked >= remainingSlots) {
         evaluated.push({
           ...item,
@@ -190,7 +216,6 @@ const Matcher = {
         continue;
       }
 
-      // Д. Вариант победил и рекомендован!
       addedCountByBank[item.bankId] = newlyPicked + 1;
       item.mccs.forEach(m => {
         pickedOffersMccs.set(m, {
@@ -202,7 +227,6 @@ const Matcher = {
         });
       });
 
-      // Проверяем, не обыграл ли этот вариант более слабые предложения из других банков
       const beatenOffers = enriched.filter(other =>
         other.bankId !== item.bankId &&
         other.mccs.some(m => item.mccs.includes(m)) &&
