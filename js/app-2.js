@@ -50,13 +50,12 @@ Object.assign(App, {
         dl.id = datalistId;
         document.body.appendChild(dl);
       }
-            const catsSet = new Set();
+      const catsSet = new Set();
       Object.values(rules).forEach(b => {
         Object.keys(b.categories || {}).forEach(c => catsSet.add(this.cleanCatName(c)));
       });
       Storage.getAllStoredCategories().forEach(c => catsSet.add(this.cleanCatName(c.category)));
       dl.innerHTML = [...catsSet].filter(Boolean).sort().map(c => `<option value="${c}">`).join('');
-
     };
 
     sel.onchange = updateDatalistAndCustom;
@@ -239,10 +238,8 @@ Object.assign(App, {
         const sel = cleaned.filter(it => it.selected);
         const unsel = cleaned.filter(it => !it.selected);
 
-               if (parsed.slotsLimit > 0) {
+        if (parsed.slotsLimit > 0) {
           const checkedCnt = unsel.length > 0 ? sel.length : 0;
-          // Если на экране выбора уже есть отмеченные галочки (как в Т-Банке или Яндекс Пэй "Выберите ещё 3"),
-          // прибавляем их к лимиту слотов, чтобы осталось выбрать ровно N дополнительных категорий
           this.optimizerBankLimits[parsed.bankId] = (unsel.length > 0 && checkedCnt > 0)
             ? parsed.slotsLimit + checkedCnt
             : parsed.slotsLimit;
@@ -311,12 +308,7 @@ Object.assign(App, {
       return `<div style="font-size:12px;padding:6px 10px;background:#f8fafc;border-left:3px solid ${bank.color};border-radius:6px;margin-bottom:6px;"><b>${bank.name}:</b> ${chosen.length ? `выбрано <b>${chosen.length} из ${lim}</b> (${names}). ` : ''}<span style="color:#16a34a;font-weight:700;">Осталось выбрать: ${left}</span></div>`;
     }).join('');
 
-    const chips = this.optimizerOffers.map((off, idx) => {
-      const bank = rules[off.bankId] || { name: off.bankId, color: '#6B7280', textColor: '#FFF' };
-      return `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700;background:${bank.color};color:${bank.textColor};">${bank.name}: ${this.cleanCatName(off.category)} ${off.percent}%<button onclick="App.removeOptimizerOffer(${idx})" style="background:none!important;border:none!important;color:inherit!important;padding:0 2px!important;font-weight:800;">✕</button></span>`;
-    }).join('');
-
-    poolEl.innerHTML = (summaryHtml ? `<div style="width:100%;margin-bottom:8px;">${summaryHtml}</div>` : '') + chips;
+    poolEl.innerHTML = summaryHtml ? `<div style="width:100%;margin-bottom:4px;">${summaryHtml}</div>` : '';
     this.runOptimization(autoSelect);
   },
 
@@ -333,10 +325,12 @@ Object.assign(App, {
     this.renderOptimizerTab(true);
   },
 
-  removeOptimizerOffer(idx) {
-    const rem = this.optimizerOffers[idx];
-    if (rem) this.userCheckedOffers.delete(this.getOfferKey(rem.bankId, rem.category));
-    this.optimizerOffers.splice(idx, 1);
+  removeOfferByKey(bankId, category) {
+    const target = this.cleanCatName(category).toLowerCase();
+    this.userCheckedOffers.delete(`${bankId}::${target}`);
+    this.optimizerOffers = this.optimizerOffers.filter(
+      o => !(o.bankId === bankId && this.cleanCatName(o.category).toLowerCase() === target)
+    );
     this.renderOptimizerTab(false);
   },
 
@@ -391,7 +385,7 @@ Object.assign(App, {
         const isDisabled = !isChecked && isMax;
         const badgeColor = i.status === 'recommended' ? '#16a34a' : (i.status === 'duplicate' ? '#d97706' : '#94a3b8');
         const safeCat = this.cleanCatName(i.category).replace(/'/g, "\\'");
-        return `<label style="display:block;padding:8px 0;border-top:1px solid #f1f5f9;cursor:${isDisabled ? 'not-allowed' : 'pointer'};opacity:${isDisabled ? '0.5' : '1'};"><div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;"><span style="display:flex;align-items:center;gap:8px;font-weight:${isChecked ? '700' : '500'};"><input type="checkbox" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} onchange="App.toggleOfferCheck('${i.bankId}','${safeCat}')" style="width:16px;height:16px;accent-color:#16a34a;"/>${this.cleanCatName(i.category)}</span><span style="font-weight:800;color:${isChecked ? '#16a34a' : '#475569'};">${i.percent}%</span></div><div style="font-size:11px;color:${badgeColor};font-weight:600;margin-top:2px;padding-left:24px;">${i.comment}</div></label>`;
+        return `<div style="padding:8px 0;border-top:1px solid #f1f5f9;opacity:${isDisabled ? '0.55' : '1'};"><div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;"><label style="display:flex;align-items:center;gap:8px;font-weight:${isChecked ? '700' : '500'};cursor:${isDisabled ? 'not-allowed' : 'pointer'};flex:1;"><input type="checkbox" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} onchange="App.toggleOfferCheck('${i.bankId}','${safeCat}')" style="width:16px;height:16px;accent-color:#16a34a;"/>${this.cleanCatName(i.category)}</label><div style="display:flex;align-items:center;gap:8px;"><span style="font-weight:800;color:${isChecked ? '#16a34a' : '#475569'};">${i.percent}%</span><button type="button" onclick="App.removeOfferByKey('${i.bankId}','${safeCat}')" style="background:none!important;border:none!important;color:#cbd5e1!important;font-size:12px;padding:0 2px!important;">✕</button></div></div><div style="font-size:11px;color:${badgeColor};font-weight:600;margin-top:2px;padding-left:24px;">${i.comment}</div></div>`;
       }).join('');
 
       return `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:14px;margin-bottom:10px;"><div style="font-weight:800;font-size:15px;color:${bank.color};margin-bottom:6px;">${bank.name}</div><div style="font-size:11px;color:#475569;background:#f1f5f9;padding:6px 8px;border-radius:8px;margin-bottom:8px;">Отмечено сейчас: <b>${checkedCnt} из ${leftToPick}</b></div><div>${rows}</div></div>`;
