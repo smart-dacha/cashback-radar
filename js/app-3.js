@@ -1,6 +1,18 @@
-// js/app-3.js — ЧАСТЬ 1
+// js/app-3.js — ЧАСТЬ 1 из 2
 Object.assign(App, {
   editingShopId: null,
+
+  getShopFormFields() {
+    const form = document.querySelector('#tab-shops form');
+    if (!form) return {};
+    const inputs = Array.from(form.querySelectorAll('input')).filter(el => el.type !== 'file' && el.id !== 'shop-category-custom');
+    return {
+      form,
+      nameInp: inputs[0] || null,
+      mccInp: inputs[1] || null,
+      aliasesInp: inputs[2] || null
+    };
+  },
 
   getKnownMccOptions() {
     const rules = Storage.getBankRules();
@@ -24,7 +36,7 @@ Object.assign(App, {
   },
 
   ensureShopFormEnhancements() {
-    const form = document.querySelector('#tab-shops form');
+    const { form, nameInp, mccInp } = this.getShopFormFields();
     if (!form) return;
 
     if (!document.getElementById('shops-receipt-import-bar')) {
@@ -46,7 +58,6 @@ Object.assign(App, {
       form.parentNode.insertBefore(statusDiv, form);
     }
 
-    const nameInp = document.getElementById('shop-name');
     if (nameInp && !document.getElementById('btn-ai-shop-suggest')) {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'display:flex; gap:6px; align-items:center; width:100%;';
@@ -64,7 +75,6 @@ Object.assign(App, {
       wrap.appendChild(aiBtn);
     }
 
-    const mccInp = document.getElementById('shop-mcc');
     if (mccInp) {
       let dl = document.getElementById('shops-mcc-datalist');
       if (!dl) {
@@ -84,7 +94,9 @@ Object.assign(App, {
         catInp.type = 'text';
         catInp.placeholder = 'Название категории (авто или вручную)';
         catInp.style.cssText = 'width:100%; margin-top:6px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:10px; font-size:13px;';
-        mccInp.parentNode.appendChild(catInp);
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) form.insertBefore(catInp, submitBtn);
+        else form.appendChild(catInp);
       }
 
       mccInp.oninput = () => {
@@ -101,13 +113,11 @@ Object.assign(App, {
   },
 
   async suggestShopByAI() {
-    const nameInp = document.getElementById('shop-name');
-    const mccInp = document.getElementById('shop-mcc');
+    const { nameInp, mccInp, aliasesInp } = this.getShopFormFields();
     const catInp = document.getElementById('shop-category-custom');
-    const aliasesInp = document.getElementById('shop-aliases');
     const statusEl = document.getElementById('shops-ai-status');
 
-    const name = nameInp?.value.trim();
+    const name = nameInp ? nameInp.value.trim() : '';
     if (!name) {
       alert('Сначала введите название магазина, затем нажмите «✨ ИИ»');
       return;
@@ -125,7 +135,7 @@ Object.assign(App, {
     }
   },
   // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
-  // js/app-3.js — ЧАСТЬ 2
+  // js/app-3.js — ЧАСТЬ 2 из 2
   async handleReceiptShopsUpload(inputEl) {
     const files = Array.from(inputEl.files || []);
     if (files.length === 0) return;
@@ -170,7 +180,7 @@ Object.assign(App, {
     this.renderCashierTab();
   },
 
-    renderShopsTab() {
+  renderShopsTab() {
     this.ensureShopFormEnhancements();
     const listEl = document.getElementById('shops-list') || document.getElementById('custom-shops-list') || document.querySelector('#tab-shops .space-y-2, #tab-shops #shops-container');
     if (!listEl) return;
@@ -208,11 +218,12 @@ Object.assign(App, {
 
   handleSaveShop(e) {
     e.preventDefault();
-    const name = document.getElementById('shop-name').value.trim();
-    const rawMcc = document.getElementById('shop-mcc').value.trim();
+    const { form, nameInp, mccInp, aliasesInp } = this.getShopFormFields();
+    const name = nameInp ? nameInp.value.trim() : '';
+    const rawMcc = mccInp ? mccInp.value.trim() : '';
     const mcc = (rawMcc.match(/\d{4}/) || [''])[0];
     const customCat = (document.getElementById('shop-category-custom')?.value || '').trim();
-    const aliasesRaw = document.getElementById('shop-aliases').value;
+    const aliasesRaw = aliasesInp ? aliasesInp.value : '';
 
     if (!name || mcc.length !== 4) {
       alert('Укажите название магазина и 4-значный МСС-код (выберите из списка или впишите вручную)');
@@ -232,10 +243,10 @@ Object.assign(App, {
     });
 
     this.editingShopId = null;
-    e.target.reset();
+    if (form) form.reset();
     const catInp = document.getElementById('shop-category-custom');
     if (catInp) catInp.value = '';
-    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
     if (submitBtn) submitBtn.textContent = 'Сохранить магазин';
 
     this.renderShopsTab();
@@ -253,13 +264,13 @@ Object.assign(App, {
     if (!shop) return;
 
     this.editingShopId = shop.id;
-    document.getElementById('shop-name').value = shop.name;
-    document.getElementById('shop-mcc').value = shop.mcc;
+    const { form, nameInp, mccInp, aliasesInp } = this.getShopFormFields();
+    if (nameInp) nameInp.value = shop.name;
+    if (mccInp) mccInp.value = shop.mcc;
     const catInp = document.getElementById('shop-category-custom');
     if (catInp) catInp.value = shop.category || Matcher.guessCategoryName(shop.mcc);
-    document.getElementById('shop-aliases').value = (shop.aliases || []).join(', ');
+    if (aliasesInp) aliasesInp.value = (shop.aliases || []).join(', ');
 
-    const form = document.querySelector('#tab-shops form');
     const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
     if (submitBtn) submitBtn.textContent = 'Сохранить изменения';
     if (form) form.scrollIntoView({ behavior: 'smooth' });
@@ -307,4 +318,3 @@ Object.assign(App, {
     this.renderCashierTab();
   }
 });
-
