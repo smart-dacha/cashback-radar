@@ -238,11 +238,9 @@ Object.assign(App, {
         const sel = cleaned.filter(it => it.selected);
         const unsel = cleaned.filter(it => !it.selected);
 
-        if (parsed.slotsLimit > 0) {
-          const checkedCnt = unsel.length > 0 ? sel.length : 0;
-          this.optimizerBankLimits[parsed.bankId] = (unsel.length > 0 && checkedCnt > 0)
-            ? parsed.slotsLimit + checkedCnt
-            : parsed.slotsLimit;
+        // Записываем напрямую чистое число доступных на экране слотов выбора (без сложений)
+        if (parsed.remainingSlots > 0) {
+          this.optimizerBankLimits[parsed.bankId] = parsed.remainingSlots;
         }
 
         if (sel.length > 0) {
@@ -303,9 +301,8 @@ Object.assign(App, {
       if (!hasOffers) {
         return `<div style="font-size:12px;padding:6px 10px;background:#f8fafc;border-left:3px solid ${bank.color};border-radius:6px;margin-bottom:6px;"><b>${bank.name}:</b> выбрано <b>${chosen.length} кат.</b> (${names}) — учтены</div>`;
       }
-      const lim = this.optimizerBankLimits[bId] || defLim;
-      const left = Math.max(0, lim - chosen.length);
-      return `<div style="font-size:12px;padding:6px 10px;background:#f8fafc;border-left:3px solid ${bank.color};border-radius:6px;margin-bottom:6px;"><b>${bank.name}:</b> ${chosen.length ? `выбрано <b>${chosen.length} из ${lim}</b> (${names}). ` : ''}<span style="color:#16a34a;font-weight:700;">Осталось выбрать: ${left}</span></div>`;
+      const left = this.optimizerBankLimits[bId] ?? defLim;
+      return `<div style="font-size:12px;padding:6px 10px;background:#f8fafc;border-left:3px solid ${bank.color};border-radius:6px;margin-bottom:6px;"><b>${bank.name}:</b> ${chosen.length ? `уже выбрано (${names}). ` : ''}<span style="color:#16a34a;font-weight:700;">Осталось выбрать: ${left}</span></div>`;
     }).join('');
 
     poolEl.innerHTML = summaryHtml ? `<div style="width:100%;margin-bottom:4px;">${summaryHtml}</div>` : '';
@@ -339,11 +336,8 @@ Object.assign(App, {
     if (this.userCheckedOffers.has(key)) {
       this.userCheckedOffers.delete(key);
     } else {
-      const targetMonth = this.getEditingMonth();
-      const existingCats = Storage.getCategoriesForMonth(targetMonth);
       const defLim = parseInt(document.getElementById('opt-limit')?.value, 10) || 4;
-      const lim = this.optimizerBankLimits[bankId] || defLim;
-      const leftToPick = Math.max(0, lim - existingCats.filter(c => c.bankId === bankId).length);
+      const leftToPick = this.optimizerBankLimits[bankId] ?? defLim;
       const curChecked = this.optimizerOffers.filter(o => o.bankId === bankId && this.userCheckedOffers.has(this.getOfferKey(o.bankId, o.category))).length;
       if (curChecked >= leftToPick) return;
       this.userCheckedOffers.add(key);
@@ -374,8 +368,7 @@ Object.assign(App, {
 
     const cardsHtml = Object.entries(byBank).map(([bankId, list]) => {
       const bank = rules[bankId] || { name: bankId, color: '#333' };
-      const existingInBank = existingCats.filter(c => c.bankId === bankId);
-      const leftToPick = Math.max(0, (this.optimizerBankLimits[bankId] || defLim) - existingInBank.length);
+      const leftToPick = this.optimizerBankLimits[bankId] ?? defLim;
       const checkedCnt = list.filter(i => this.userCheckedOffers.has(this.getOfferKey(i.bankId, i.category))).length;
       const isMax = checkedCnt >= leftToPick;
 
