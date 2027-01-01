@@ -1,7 +1,29 @@
 // js/matcher.js — ЧАСТЬ 1 из 2
 const Matcher = {
-  // Умный поиск МСС-кодов категории с учётом синонимов и формулировок разных банков
-    getCategoryMccs(bank, categoryName) {
+  // Определяет, привязана ли категория только к внутреннему сервису/приложению банка (не для обычной кассы)
+  isServiceRestricted(categoryName, note = '') {
+    const text = `${categoryName || ''} ${note || ''}`.toLowerCase();
+    const markers = [
+      'в городе',
+      'в втб онлайн',
+      'живи с втб',
+      'яндекс лавк',
+      'яндекс ед',
+      'яндекс такс',
+      'яндекс заправк',
+      'яндекс афиш',
+      'деливери',
+      'путешествиях',
+      'только онлайн',
+      'онлайн-покупк',
+      'по qr',
+      'через qr'
+    ];
+    return markers.some(m => text.includes(m));
+  },
+
+  // Умный поиск МСС-кодов категории с учётом синонимов и правил всех банков
+  getCategoryMccs(bank, categoryName) {
     const norm = String(categoryName || '').toLowerCase().replace(/[^а-яёa-z0-9\s]/g, '').trim();
     if (!norm) return [];
 
@@ -35,11 +57,9 @@ const Matcher = {
       return null;
     };
 
-    // 1. Сначала ищем в правилах самого банка
     const direct = searchInCategories(bank?.categories);
     if (direct && direct.length > 0) return direct;
 
-    // 2. Если в этом банке категория не описана — берём её стандартные МСС из любого другого банка
     const allRules = Storage.getBankRules();
     for (const otherBank of Object.values(allRules)) {
       const fallback = searchInCategories(otherBank?.categories);
@@ -92,6 +112,12 @@ const Matcher = {
       const isAllPurchases = active.category.toLowerCase().includes('все покупки');
 
       if (bankMccList.includes(targetMcc) || isAllPurchases) {
+        const isServiceOnly = this.isServiceRestricted(active.category, active.note);
+        let noteText = active.note || '';
+        if (isServiceOnly && !noteText) {
+          noteText = 'Только при заказе внутри сервиса банка (не на обычной кассе)';
+        }
+
         matches.push({
           bankId: active.bankId,
           bankName: bank.name,
@@ -100,14 +126,22 @@ const Matcher = {
           category: active.category,
           percent: active.percent,
           limit: active.limit,
-          note: active.note || '',
+          note: noteText,
           cardName: active.cardName || '',
+          isServiceOnly,
           mcc: targetMcc
         });
       }
     });
 
-    matches.sort((a, b) => b.percent - a.percent);
+    // На кассе обычные карты для терминала всегда выше сервисных; внутри группы — по убыванию процента
+    matches.sort((a, b) => {
+      if (a.isServiceOnly !== b.isServiceOnly) {
+        return a.isServiceOnly ? 1 : -1;
+      }
+      return b.percent - a.percent;
+    });
+
     return { shop: matchedShop, matches };
   },
   // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
@@ -115,12 +149,16 @@ const Matcher = {
   evaluateOffersWithExisting(offers, existingActiveCats, defaultLimitPerBank = 4, bankLimitsMap = {}) {
     const rules = Storage.getBankRules();
 
-    // 1. Фиксируем уже выбранные категории и занятые ими МСС из «Моих карт»
+    // 1. Фиксируем уже выбранные ОФЛАЙН-категории и занятые ими МСС из «Моих карт»
     const fixedMccs = new Map();
     const existingCountByBank = {};
 
     existingActiveCats.forEach(act => {
       existingCountByBank[act.bankId] = (existingCountByBank[act.bankId] || 0) + 1;
+
+      // Сервисные категории (Яндекс Лавка, ВТБ Онлайн, Город) не перекрывают обычную оплату картой на кассе
+      if (this.isServiceRestricted(act.category, act.note)) return;
+
       const bank = rules[act.bankId] || { name: act.bankId };
       const mccs = this.getCategoryMccs(bank, act.category);
       mccs.forEach(m => {
@@ -143,7 +181,8 @@ const Matcher = {
       const mccs = this.getCategoryMccs(bank, off.category);
       const limitForBank = bankLimitsMap[off.bankId] || defaultLimitPerBank;
       const freeSlots = Math.max(0, limitForBank - (existingCountByBank[off.bankId] || 0));
-      return { ...off, origIndex: index, mccs, freeSlots };
+      const isService = this.isServiceRestricted(off.category, off.note);
+      return { ...off, origIndex: index, mccs, freeSlots, isService };
     });
 
     enriched.sort((a, b) => {
@@ -175,12 +214,14 @@ const Matcher = {
         continue;
       }
 
-      // Проверяем пересечение МСС с уже выбранными в «Моих картах»
+      // Проверяем пересечение МСС с уже выбранными офлайн-категориями (только если текущий вариант тоже офлайн)
       let fixedConflict = null;
-      for (const m of item.mccs) {
-        if (fixedMccs.has(m)) {
-          const c = fixedMccs.get(m);
-          if (!fixedConflict || c.percent > fixedConflict.percent) fixedConflict = c;
+      if (!item.isService) {
+        for (const m of item.mccs) {
+          if (fixedMccs.has(m)) {
+            const c = fixedMccs.get(m);
+            if (!fixedConflict || c.percent > fixedConflict.percent) fixedConflict = c;
+          }
         }
       }
 
@@ -199,13 +240,15 @@ const Matcher = {
         }
       }
 
-      // Проверяем пересечение МСС с более выгодным невыбранным вариантом из другого банка
+      // Проверяем пересечение МСС с более выгодным невыбранным офлайн-вариантом из другого банка
       let offerConflict = null;
-      for (const m of item.mccs) {
-        if (pickedOffersMccs.has(m)) {
-          const c = pickedOffersMccs.get(m);
-          if (c.bankId !== item.bankId) {
-            if (!offerConflict || c.percent > offerConflict.percent) offerConflict = c;
+      if (!item.isService) {
+        for (const m of item.mccs) {
+          if (pickedOffersMccs.has(m)) {
+            const c = pickedOffersMccs.get(m);
+            if (c.bankId !== item.bankId) {
+              if (!offerConflict || c.percent > offerConflict.percent) offerConflict = c;
+            }
           }
         }
       }
@@ -235,23 +278,27 @@ const Matcher = {
       }
 
       addedCountByBank[item.bankId] = newlyPicked + 1;
-      item.mccs.forEach(m => {
-        pickedOffersMccs.set(m, {
-          bankId: item.bankId,
-          bankName: bank.name,
-          category: item.category,
-          percent: item.percent,
-          limit: item.limit || 0
-        });
-      });
 
-      const beatenOffers = enriched.filter(other =>
+      if (!item.isService) {
+        item.mccs.forEach(m => {
+          pickedOffersMccs.set(m, {
+            bankId: item.bankId,
+            bankName: bank.name,
+            category: item.category,
+            percent: item.percent,
+            limit: item.limit || 0
+          });
+        });
+      }
+
+      const beatenOffers = item.isService ? [] : enriched.filter(other =>
+        !other.isService &&
         other.bankId !== item.bankId &&
         other.mccs.some(m => item.mccs.includes(m)) &&
         (item.percent > other.percent || (item.percent === other.percent && (item.limit || 0) > (other.limit || 0)))
       );
 
-      let comment = 'Рекомендовано';
+      let comment = item.isService ? 'Рекомендовано (внутри сервиса банка)' : 'Рекомендовано';
       if (fixedConflict) {
         comment = `Рекомендовано (выгоднее выбранного в ${fixedConflict.bankName} ${fixedConflict.percent}%)`;
       } else if (beatenOffers.length > 0) {
