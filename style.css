@@ -92,3 +92,10 @@ form button[type="submit"] { background: #0f172a !important; color: #fff !import
   font-size: 12px;
   font-weight: 700;
 }
+main, section {
+  max-width: 448px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 16px;
+}
+
