@@ -238,7 +238,6 @@ Object.assign(App, {
         const sel = cleaned.filter(it => it.selected);
         const unsel = cleaned.filter(it => !it.selected);
 
-        // Записываем напрямую чистое число доступных на экране слотов выбора (без сложений)
         if (parsed.remainingSlots > 0) {
           this.optimizerBankLimits[parsed.bankId] = parsed.remainingSlots;
         }
@@ -345,6 +344,24 @@ Object.assign(App, {
     this.runOptimization(false);
   },
 
+  toggleBankAllChecks(bankId, selectBest) {
+    const bankOffers = this.optimizerOffers.filter(o => o.bankId === bankId);
+    bankOffers.forEach(o => this.userCheckedOffers.delete(this.getOfferKey(o.bankId, o.category)));
+
+    if (selectBest) {
+      const defLim = parseInt(document.getElementById('opt-limit')?.value, 10) || 4;
+      const targetMonth = this.getEditingMonth();
+      const existingCats = Storage.getCategoriesForMonth(targetMonth);
+      const evaluated = Matcher.evaluateOffersWithExisting(this.optimizerOffers, existingCats, defLim, this.optimizerBankLimits);
+      evaluated.forEach(item => {
+        if (item.bankId === bankId && item.status === 'recommended') {
+          this.userCheckedOffers.add(this.getOfferKey(item.bankId, item.category));
+        }
+      });
+    }
+    this.runOptimization(false);
+  },
+
   runOptimization(autoSelect = false) {
     const defLim = parseInt(document.getElementById('opt-limit')?.value, 10) || 4;
     const targetMonth = this.getEditingMonth();
@@ -372,6 +389,10 @@ Object.assign(App, {
       const checkedCnt = list.filter(i => this.userCheckedOffers.has(this.getOfferKey(i.bankId, i.category))).length;
       const isMax = checkedCnt >= leftToPick;
 
+      const toggleBtnHtml = checkedCnt > 0
+        ? `<button type="button" onclick="App.toggleBankAllChecks('${bankId}', false)" style="background:#f1f5f9!important;color:#475569!important;border:1px solid #cbd5e1!important;font-size:11px;padding:3px 8px!important;border-radius:8px;font-weight:600;">Снять все</button>`
+        : `<button type="button" onclick="App.toggleBankAllChecks('${bankId}', true)" style="background:#eff6ff!important;color:#2563eb!important;border:1px solid #bfdbfe!important;font-size:11px;padding:3px 8px!important;border-radius:8px;font-weight:600;">Выбрать лучшие</button>`;
+
       const rows = list.map(i => {
         const key = this.getOfferKey(i.bankId, i.category);
         const isChecked = this.userCheckedOffers.has(key);
@@ -381,7 +402,7 @@ Object.assign(App, {
         return `<div style="padding:8px 0;border-top:1px solid #f1f5f9;opacity:${isDisabled ? '0.55' : '1'};"><div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;"><label style="display:flex;align-items:center;gap:8px;font-weight:${isChecked ? '700' : '500'};cursor:${isDisabled ? 'not-allowed' : 'pointer'};flex:1;"><input type="checkbox" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} onchange="App.toggleOfferCheck('${i.bankId}','${safeCat}')" style="width:16px;height:16px;accent-color:#16a34a;"/>${this.cleanCatName(i.category)}</label><div style="display:flex;align-items:center;gap:8px;"><span style="font-weight:800;color:${isChecked ? '#16a34a' : '#475569'};">${i.percent}%</span><button type="button" onclick="App.removeOfferByKey('${i.bankId}','${safeCat}')" style="background:none!important;border:none!important;color:#cbd5e1!important;font-size:12px;padding:0 2px!important;">✕</button></div></div><div style="font-size:11px;color:${badgeColor};font-weight:600;margin-top:2px;padding-left:24px;">${i.comment}</div></div>`;
       }).join('');
 
-      return `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:14px;margin-bottom:10px;"><div style="font-weight:800;font-size:15px;color:${bank.color};margin-bottom:6px;">${bank.name}</div><div style="font-size:11px;color:#475569;background:#f1f5f9;padding:6px 8px;border-radius:8px;margin-bottom:8px;">Отмечено сейчас: <b>${checkedCnt} из ${leftToPick}</b></div><div>${rows}</div></div>`;
+      return `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:14px;margin-bottom:10px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-weight:800;font-size:15px;color:${bank.color};">${bank.name}</span>${toggleBtnHtml}</div><div style="font-size:11px;color:#475569;background:#f1f5f9;padding:6px 8px;border-radius:8px;margin-bottom:8px;">Отмечено сейчас: <b>${checkedCnt} из ${leftToPick}</b></div><div>${rows}</div></div>`;
     }).join('');
 
     const checkedList = evaluated.filter(e => this.userCheckedOffers.has(this.getOfferKey(e.bankId, e.category)));
