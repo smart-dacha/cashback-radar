@@ -141,7 +141,7 @@ const AIVision = {
   },
   // === СТЫК: СРАЗУ НИЖЕ ИДЁТ ЧАСТЬ 2 ===
 
-  // js/ai-vision.js — ЧАСТЬ 2 из 2
+   // js/ai-vision.js — ЧАСТЬ 2 из 2
   async fallbackLocalOCR(file) {
     if (!window.Tesseract) {
       await new Promise((resolve, reject) => {
@@ -242,10 +242,13 @@ const AIVision = {
   },
 
   async getUserCity() {
-    if (this._cachedCity) return this._cachedCity;
+    if (this._cachedCity !== undefined) return this._cachedCity;
 
     try {
-      const resp = await fetch('https://' + 'ipwho.is/?lang=ru');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1500);
+      const resp = await fetch('https://' + 'ipwho.is/?lang=ru', { signal: controller.signal });
+      clearTimeout(timer);
       const data = await resp.json();
       if (data && data.success !== false && data.city) {
         this._cachedCity = data.region ? `${data.city} (${data.region})` : data.city;
@@ -253,15 +256,7 @@ const AIVision = {
       }
     } catch (e) {}
 
-    try {
-      const resp2 = await fetch('https://' + 'ipapi.co/json/');
-      const data2 = await resp2.json();
-      if (data2 && data2.city) {
-        this._cachedCity = data2.region ? `${data2.city} (${data2.region})` : data2.city;
-        return this._cachedCity;
-      }
-    } catch (e) {}
-
+    this._cachedCity = '';
     return '';
   },
 
@@ -297,3 +292,4 @@ const AIVision = {
     return Array.isArray(data.shops) ? data.shops : [];
   }
 };
+
