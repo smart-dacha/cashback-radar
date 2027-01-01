@@ -22,21 +22,22 @@ const AIVision = {
         console.log('Ответ GigaChat Vision:', response.status, ans);
 
         if (!response.ok) {
-          throw new Error(`GigaChat HTTP ${response.status}`);
+          throw new Error(`HTTP ${response.status}`);
         }
 
         const data = JSON.parse(ans);
         if (data && Array.isArray(data.items) && data.items.length > 0) {
-          const defaultLimit = Number(data.limit) || 0;
           const normalizedBankId = (data.bankId === 'tcs' || !data.bankId) ? 'tbank' : data.bankId;
           return {
             bankId: normalizedBankId,
             cardName: data.cardName || '',
             month: data.month || null,
+            slotsLimit: Number(data.slotsLimit) || 0,
             items: data.items.map(i => ({
               category: String(i.category).trim(),
               percent: Number(i.percent) || 1,
-              limit: Number(i.limit) || defaultLimit,
+              selected: i.selected !== false,
+              limit: Number(i.limit) || 0,
               note: i.note ? String(i.note).trim() : '',
               cardName: data.cardName ? String(data.cardName).trim() : ''
             }))
@@ -57,38 +58,46 @@ const AIVision = {
       const url = URL.createObjectURL(file);
       img.onload = () => {
         URL.revokeObjectURL(url);
-        const maxW = 900;
+        const maxW = 1000;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.85).split(',')[1]);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        // Освобождаем память GPU/RAM на мобильных устройствах
+        canvas.width = 0;
+        canvas.height = 0;
+        resolve(dataUrl.split(',')[1]);
       };
-      img.onerror = reject;
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Ошибка декодирования фото на устройстве'));
+      };
       img.src = url;
     });
   },
 
-  // Превращаем тёмную тему скриншота в светлую контрастную для точного чтения офлайн-OCR
   prepareContrastImage(file) {
     return new Promise((resolve) => {
       const img = new Image();
       const url = URL.createObjectURL(file);
       img.onload = () => {
         URL.revokeObjectURL(url);
+        const maxW = 1000;
+        const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const d = imgData.data;
         let darkPixels = 0;
         for (let i = 0; i < d.length; i += 40) {
           if ((d[i] + d[i + 1] + d[i + 2]) / 3 < 90) darkPixels++;
         }
-        // Если больше половины экрана тёмные — инвертируем цвета в чёрный текст на белом фоне
         if (darkPixels > (d.length / 40) * 0.5) {
           for (let i = 0; i < d.length; i += 4) {
             d[i] = 255 - d[i];
@@ -99,7 +108,10 @@ const AIVision = {
         }
         resolve(canvas);
       };
-      img.onerror = () => resolve(file);
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      };
       img.src = url;
     });
   },
@@ -119,16 +131,19 @@ const AIVision = {
     const worker = await Tesseract.createWorker('rus+eng');
     const ret = await worker.recognize(processedImg);
     await worker.terminate();
+    if (processedImg && processedImg.width) {
+      processedImg.width = 0;
+      processedImg.height = 0;
+    }
     const text = ret.data.text || '';
 
     const lower = text.toLowerCase();
     let bankId = 'tbank';
-    if (lower.includes('альфа') || lower.includes('alfa') || lower.includes('выбранные категории на месяц')) bankId = 'alfa';
-    else if (lower.includes('сбер') || lower.includes('спасибо') || lower.includes('ваши категории в') || lower.includes('на все покупки')) bankId = 'sber';
+    if (lower.includes('альфа') || lower.includes('alfa') || lower.includes('выбранные категории')) bankId = 'alfa';
+    else if (lower.includes('сбер') || lower.includes('спасибо') || lower.includes('ваши категории в') || lower.includes('выберите 4 категории')) bankId = 'sber';
     else if (lower.includes('озон') || lower.includes('ozon') || lower.includes('0zon')) bankId = 'ozon';
     else if (lower.includes('яндекс') || lower.includes('пэй')) bankId = 'yandex';
-    else if (lower.includes('втб') || lower.includes('мультибонус')) bankId = 'vtb';
-    else if (lower.includes('в городе') || lower.includes('готово') || lower.includes('какие 3 категории')) bankId = 'tbank';
+    else if (lower.includes('втб') || lower.includes('мультибонус') || lower.includes('кэшбэк в категориях')) bankId = 'vtb';
 
     let detectedMonth = null;
     const monthsMap = { 'январ': 1, 'феврал': 2, 'март': 3, 'апрел': 4, 'ма': 5, 'июн': 6, 'июл': 7, 'август': 8, 'сентябр': 9, 'октябр': 10, 'ноябр': 11, 'декабр': 12 };
@@ -143,7 +158,7 @@ const AIVision = {
     }
 
     const cleanNoise = (str) => str
-      .replace(/перейти|выбрано|готово/gi, '')
+      .replace(/перейти|выбрано|готово|подробнее/gi, '')
       .replace(/\s+(м|ам|ум|ом|им|в|и|с)$/i, '')
       .replace(/[^А-Яа-яЁёA-Za-z\s\-]/g, '')
       .replace(/\s+/g, ' ')
@@ -157,9 +172,9 @@ const AIVision = {
       const cat = cleanNoise(rawCat);
       const pct = parseFloat(String(rawPct).replace(',', '.'));
       const key = cat.toLowerCase();
-      if (cat.length >= 3 && cat.length <= 40 && pct >= 2 && pct <= 50 && !seen.has(key)) {
+      if (cat.length >= 3 && cat.length <= 45 && pct >= 1 && pct <= 50 && !seen.has(key)) {
         seen.add(key);
-        items.push({ category: cat, percent: pct, limit: 0, note: '', cardName: '' });
+        items.push({ category: cat, percent: pct, selected: true, limit: 0, note: '', cardName: '' });
       }
     };
 
@@ -182,7 +197,7 @@ const AIVision = {
     if (items.length === 0) {
       throw new Error(`Не удалось прочитать (${this.lastErrorDetails || 'пустой текст'})`);
     }
-    return { bankId, month: detectedMonth, items };
+    return { bankId, month: detectedMonth, slotsLimit: 0, items };
   },
 
   async parseBankRulesText(bankId, rawText) {
