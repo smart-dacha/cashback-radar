@@ -101,7 +101,7 @@ Object.assign(App, {
       Storage.clearMonth(m);
       this.renderCardsTab();
       this.renderCashierTab();
-      this.();
+      this.renderOptimizerTab();
     }
   },
 
@@ -110,14 +110,14 @@ Object.assign(App, {
     Storage.clearBankMonth(bankId, m);
     this.renderCardsTab();
     this.renderCashierTab();
-    this.();
+    this.renderOptimizerTab();
   },
 
   removeActiveCategory(id) {
     Storage.removeActiveCategory(id);
     this.renderCardsTab();
     this.renderCashierTab();
-    this.();
+    this.renderOptimizerTab();
   },
 
   promptCategoryLimit(id) {
@@ -143,7 +143,7 @@ Object.assign(App, {
     e.target.reset();
     this.renderCardsTab();
     this.renderCashierTab();
-    this.();
+    this.renderOptimizerTab();
   },
   // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
   // js/app-2.js — ЧАСТЬ 2А
@@ -219,7 +219,7 @@ Object.assign(App, {
 
     this.renderCardsTab();
     this.renderCashierTab();
-    this.();
+    this.renderOptimizerTab();
 
     if (mode === 'active') {
       let msg = totalAdded > 0 ? `Добавлено выбранных категорий: ${totalAdded} (${Storage.formatMonthName(lastMonth)}). ` : '';
