@@ -8,37 +8,37 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="apple-touch-icon" href="./icon.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body class="bg-slate-50 text-slate-900 select-none pb-24">
 
   <!-- Шапка -->
-  <header class="bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-20" style="display:flex; justify-content:space-between; align-items:center;">
+  <header class="bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-20 flex justify-between items-center">
     <div style="display:flex; align-items:center; gap:8px;">
       <img src="./icon.png" alt="Кэшбэк Радар" style="width:28px; height:28px; border-radius:8px; object-fit:cover; flex-shrink:0;" />
-      <h1 class="text-lg font-extrabold tracking-tight text-blue-600" style="margin:0; font-size:18px; font-weight:800; color:#2563eb;">Кэшбэк Радар</h1>
+      <h1 class="text-lg font-extrabold tracking-tight text-blue-600">Кэшбэк Радар</h1>
     </div>
-    <span id="offline-badge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700" style="font-size:11px; font-weight:600; padding:3px 9px; border-radius:99px; background:#d1fae5; color:#047857;">Offline-ready</span>
+    <span id="offline-badge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Offline-ready</span>
   </header>
 
   <!-- Вкладка 1: КАССА -->
   <main id="tab-cashier" class="p-4 max-w-md mx-auto space-y-4">
     <div class="text-center py-2">
-      <button id="voice-btn" type="button" class="w-20 h-20 rounded-full bg-blue-600 active:bg-blue-700 text-white shadow-lg shadow-blue-200 flex items-center justify-center mx-auto transition-transform active:scale-95" style="width:76px; height:76px; border-radius:50%; background:#2563eb; color:#fff; display:flex; align-items:center; justify-content:center; margin:0 auto; border:none; box-shadow:0 8px 20px rgba(37,99,235,0.28);">
-        <svg style="width:34px; height:34px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button id="voice-btn" type="button" class="w-20 h-20 rounded-full bg-blue-600 active:bg-blue-700 text-white shadow-lg shadow-blue-200 flex items-center justify-center mx-auto transition-transform active:scale-95">
+        <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
         </svg>
       </button>
-      <p id="voice-status" class="text-xs text-slate-500 mt-2" style="font-size:12px; color:#64748b; margin-top:8px;">Нажмите и скажите название магазина</p>
+      <p id="voice-status" class="text-xs text-slate-500 mt-2">Нажмите и скажите название магазина</p>
     </div>
 
     <!-- Текстовый ввод -->
-    <div class="relative" style="position:relative;">
+    <div class="relative">
       <input id="cashier-search" type="text" placeholder="Магазин, категория или 4 цифры МСС..."
-        class="w-full pl-4 pr-10 py-3 rounded-2xl border border-slate-300 bg-white text-base focus:outline-none focus:border-blue-500 shadow-sm"
-        style="width:100%; padding:12px 38px 12px 14px; border-radius:16px; border:1px solid #cbd5e1; background:#fff; font-size:15px; box-sizing:border-box;" />
+        class="w-full pl-4 pr-10 py-3 rounded-2xl border border-slate-300 bg-white text-base focus:outline-none focus:border-blue-500 shadow-sm" />
       <button type="button" onclick="document.getElementById('cashier-search').value=''; App.triggerCashierQuery('');"
-        style="position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer;">✕</button>
+        class="absolute right-3 top-3 text-slate-400 hover:text-slate-600 text-lg">✕</button>
     </div>
 
     <!-- Карточка-рекомендация -->
@@ -46,33 +46,33 @@
 
     <!-- Быстрые плитки избранных магазинов -->
     <div>
-      <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2" style="font-size:11px; font-weight:700; text-transform:uppercase; color:#94a3b8; margin-bottom:8px;">Избранные магазины</h2>
-      <div id="favorite-shops-grid" class="grid grid-cols-2 gap-2" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;"></div>
+      <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Избранные магазины</h2>
+      <div id="favorite-shops-grid" class="grid grid-cols-2 gap-2"></div>
     </div>
   </main>
 
   <!-- Вкладка 2: МОИ КАРТЫ (Активные категории месяца) -->
   <section id="tab-cards" class="hidden p-4 max-w-md mx-auto space-y-4">
-    <div class="card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2 class="font-bold text-slate-800" style="margin:0; font-size:15px; font-weight:700;">Загрузить скриншот категорий</h2>
-        <label class="cursor-pointer bg-blue-50 text-blue-600 text-xs font-bold px-3 py-1.5 rounded-xl border border-blue-200" style="background:#eff6ff; color:#2563eb; font-size:12px; font-weight:700; padding:6px 12px; border-radius:12px; border:1px solid #bfdbfe; cursor:pointer;">
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-slate-800">Загрузить скриншот категорий</h2>
+        <label class="cursor-pointer bg-blue-50 text-blue-600 text-xs font-bold px-3 py-1.5 rounded-xl border border-blue-200">
           Выбрать фото
-          <input type="file" accept="image/*" multiple class="hidden" style="display:none;" onchange="App.handleScreenshotUpload(this, 'active')" />
+          <input type="file" accept="image/*" multiple class="hidden" onchange="App.handleScreenshotUpload(this, 'active')" />
         </label>
       </div>
-      <p id="cards-ai-status" class="text-xs text-slate-500" style="font-size:12px; color:#64748b; margin-top:6px;">Загрузите скриншоты из Т-Банка, Сбера, ВТБ, Альфы, Ozon или Яндекс Пэй.</p>
+      <p id="cards-ai-status" class="text-xs text-slate-500">Загрузите скриншоты из Т-Банка, Сбера, ВТБ, Альфы, Ozon или Яндекс Пэй.</p>
     </div>
 
     <!-- Ручное добавление -->
-    <form onsubmit="App.handleAddActiveCategory(event)" class="card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-      <h3 class="font-bold text-sm text-slate-700" style="margin:0 0 8px 0; font-size:14px; font-weight:700;">Добавить вручную</h3>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+    <form onsubmit="App.handleAddActiveCategory(event)" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+      <h3 class="font-bold text-sm text-slate-700">Добавить вручную</h3>
+      <div class="grid grid-cols-2 gap-2">
         <select id="add-cat-bank" class="border border-slate-300 rounded-xl p-2 text-sm bg-white"></select>
         <input id="add-cat-percent" type="number" step="0.5" min="0.5" max="100" placeholder="Процент (напр. 5)" required class="border border-slate-300 rounded-xl p-2 text-sm" />
       </div>
-      <div style="display:flex; gap:8px;">
-        <input id="add-cat-name" type="text" placeholder="Категория (напр. Супермаркеты)" required style="flex:1;" class="border border-slate-300 rounded-xl p-2 text-sm" />
+      <div class="flex gap-2">
+        <input id="add-cat-name" type="text" placeholder="Категория (напр. Супермаркеты)" required class="flex-1 border border-slate-300 rounded-xl p-2 text-sm" />
         <button type="submit" class="bg-blue-600 text-white font-bold px-4 rounded-xl text-sm">+</button>
       </div>
     </form>
@@ -82,32 +82,32 @@
   <!-- === СТЫК 2: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 === -->
   <!-- Вкладка 3: ОПТИМИЗАТОР ВЫБОРА -->
   <section id="tab-optimizer" class="hidden p-4 max-w-md mx-auto space-y-4">
-    <div class="card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2 class="font-bold text-slate-800" style="margin:0; font-size:15px; font-weight:700;">Скриншоты выбора (начало месяца)</h2>
-        <label class="cursor-pointer bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-200" style="background:#ecfdf5; color:#047857; font-size:12px; font-weight:700; padding:6px 12px; border-radius:12px; border:1px solid #a7f3d0; cursor:pointer;">
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-slate-800">Скриншоты выбора (начало месяца)</h2>
+        <label class="cursor-pointer bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-200">
           + Скрин банка
-          <input type="file" accept="image/*" multiple class="hidden" style="display:none;" onchange="App.handleScreenshotUpload(this, 'optimizer')" />
+          <input type="file" accept="image/*" multiple class="hidden" onchange="App.handleScreenshotUpload(this, 'optimizer')" />
         </label>
       </div>
-      <p id="opt-ai-status" class="text-xs text-slate-500" style="font-size:12px; color:#64748b; margin-top:6px;">Загрузите экраны выбора из всех банков, чтобы убрать дубли по МСС.</p>
+      <p id="opt-ai-status" class="text-xs text-slate-500">Загрузите экраны выбора из всех банков, чтобы убрать дубли по МСС.</p>
 
       <!-- Ручное добавление варианта выбора -->
-      <form onsubmit="App.addOptimizerOffer(event)" style="padding-top:10px; margin-top:10px; border-top:1px solid #f1f5f9;">
-        <div style="display:grid; grid-template-columns:1fr 1.2fr 0.6fr; gap:6px; margin-bottom:8px;">
+      <form onsubmit="App.addOptimizerOffer(event)" class="pt-2 border-t border-slate-100 space-y-2">
+        <div class="grid grid-cols-3 gap-2">
           <select id="opt-bank" class="border border-slate-300 rounded-xl p-2 text-xs bg-white"></select>
           <input id="opt-cat" type="text" placeholder="Категория" required class="border border-slate-300 rounded-xl p-2 text-xs" />
           <input id="opt-percent" type="number" step="0.5" placeholder="%" required class="border border-slate-300 rounded-xl p-2 text-xs" />
         </div>
-        <button type="submit" style="width:100%; padding:8px; background:#f1f5f9; color:#334155; border-radius:12px; font-size:12px; font-weight:700; border:none;">+ Добавить вариант вручную</button>
+        <button type="submit" class="w-full py-1.5 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold">+ Добавить вариант вручную</button>
       </form>
 
-      <div id="opt-offers-pool" style="margin-top:8px;"></div>
+      <div id="opt-offers-pool" class="flex flex-wrap gap-1.5 pt-2"></div>
 
-      <div style="display:flex; align-items:center; justify-content:space-between; padding-top:10px; margin-top:10px; border-top:1px solid #f1f5f9;">
-        <label style="font-size:12px; color:#475569;">Лимит категорий на банк:</label>
-        <input id="opt-limit" type="number" value="4" min="1" max="10" style="width:54px; border:1px solid #cbd5e1; border-radius:8px; padding:4px; text-align:center; font-size:14px; font-weight:700;" />
-        <button type="button" onclick="App.runOptimization(false)" class="btn-green" style="padding:8px 14px; font-size:13px;">Рассчитать</button>
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+        <label class="text-xs text-slate-600">Лимит категорий на банк:</label>
+        <input id="opt-limit" type="number" value="4" min="1" max="10" class="w-16 border border-slate-300 rounded-lg p-1 text-center text-sm font-bold" />
+        <button type="button" onclick="App.runOptimization(false)" class="bg-emerald-600 text-white font-bold px-4 py-2 rounded-xl text-sm">Рассчитать</button>
       </div>
     </div>
 
@@ -116,41 +116,51 @@
 
   <!-- Вкладка 4: МАГАЗИНЫ (Словарь МСС) -->
   <section id="tab-shops" class="hidden p-4 max-w-md mx-auto space-y-4">
-    <form onsubmit="App.handleSaveShop(event)" class="card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-      <h2 class="font-bold text-slate-800" style="margin:0 0 8px 0; font-size:15px; font-weight:700;">Добавить свой магазин</h2>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+    <form onsubmit="App.handleSaveShop(event)" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+      <h2 class="font-bold text-slate-800">Добавить свой магазин</h2>
+      <div class="grid grid-cols-2 gap-2">
         <input id="shop-name" type="text" placeholder="Название (напр. Лента)" required class="border border-slate-300 rounded-xl p-2 text-sm" />
         <input id="shop-mcc" type="text" placeholder="Категория или МСС (5411)" required class="border border-slate-300 rounded-xl p-2 text-sm" />
       </div>
-      <input id="shop-aliases" type="text" placeholder="Синонимы для голоса через запятую" style="width:100%; margin-bottom:8px;" class="border border-slate-300 rounded-xl p-2 text-sm" />
-      <button type="submit" style="width:100%; background:#2563eb; color:#fff; font-weight:700; padding:10px; border-radius:12px; font-size:13px; border:none;">Сохранить магазин</button>
+      <input id="shop-aliases" type="text" placeholder="Синонимы для голоса через запятую" class="w-full border border-slate-300 rounded-xl p-2 text-sm" />
+      <button type="submit" class="w-full bg-blue-600 text-white font-bold py-2 rounded-xl text-sm">Сохранить магазин</button>
     </form>
 
-    <input id="shops-search" type="text" oninput="App.renderShopsTab()" placeholder="Поиск по базе магазинов..." style="width:100%; padding:10px 14px; border-radius:12px; border:1px solid #cbd5e1; background:#fff; font-size:14px; margin-bottom:10px; box-sizing:border-box;" />
+    <input id="shops-search" type="text" oninput="App.renderShopsTab()" placeholder="Поиск по базе магазинов..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
     <div id="shops-list" class="space-y-2"></div>
   </section>
 
   <!-- Вкладка 5: ПРАВИЛА БАНКОВ -->
   <section id="tab-rules" class="hidden p-4 max-w-md mx-auto space-y-4">
-    <div class="card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-      <h2 class="font-bold text-slate-800" style="margin:0 0 8px 0; font-size:15px; font-weight:700;">База МСС-кодов банков</h2>
-      <select id="rules-bank-select" onchange="App.renderRulesTab()" style="width:100%; margin-bottom:10px;" class="border border-slate-300 rounded-xl p-2 text-sm bg-white"></select>
-      <div style="padding-top:10px; border-top:1px solid #f1f5f9;">
-        <p style="font-size:12px; color:#64748b; margin:0 0 6px 0;">Вставьте текст правил банка (например: <i>Супермаркеты: 5411, 5499</i>) для обновления:</p>
-        <textarea id="rules-import-text" rows="3" placeholder="Вставьте список категорий и МСС-кодов..." style="width:100%; margin-bottom:8px;" class="border border-slate-300 rounded-xl p-2 text-xs"></textarea>
-        <button type="button" onclick="App.handleImportBankRules()" style="width:100%; background:#1e293b; color:#fff; font-weight:700; padding:10px; border-radius:12px; font-size:12px; border:none;">Обновить правила из текста</button>
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+      <h2 class="font-bold text-slate-800">База МСС-кодов банков</h2>
+      <select id="rules-bank-select" onchange="App.renderRulesTab()" class="w-full border border-slate-300 rounded-xl p-2 text-sm bg-white"></select>
+      <div class="pt-2 border-t border-slate-100 space-y-2">
+        <p class="text-xs text-slate-500">Вставьте текст правил банка (например: <i>Супермаркеты: 5411, 5499</i>) для обновления:</p>
+        <textarea id="rules-import-text" rows="3" placeholder="Вставьте список категорий и МСС-кодов..." class="w-full border border-slate-300 rounded-xl p-2 text-xs"></textarea>
+        <button type="button" onclick="App.handleImportBankRules()" class="w-full bg-slate-800 text-white font-bold py-2 rounded-xl text-xs">Обновить правила из текста</button>
       </div>
     </div>
     <div id="bank-rules-list" class="space-y-2"></div>
   </section>
 
   <!-- Нижняя навигация -->
-  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 flex justify-around py-2 z-30 text-xs font-medium text-slate-500" style="position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid #e2e8f0; display:flex; justify-content:space-around; padding:10px 0; z-index:30;">
-    <button type="button" onclick="App.switchTab('cashier')" data-tab="cashier" class="nav-btn text-blue-600 font-bold" style="background:none; border:none; font-size:12px;">Касса</button>
-    <button type="button" onclick="App.switchTab('cards')" data-tab="cards" class="nav-btn" style="background:none; border:none; font-size:12px;">Мои карты</button>
-    <button type="button" onclick="App.switchTab('optimizer')" data-tab="optimizer" class="nav-btn" style="background:none; border:none; font-size:12px;">Выбор</button>
-    <button type="button" onclick="App.switchTab('shops')" data-tab="shops" class="nav-btn" style="background:none; border:none; font-size:12px;">Магазины</button>
-    <button type="button" onclick="App.switchTab('rules')" data-tab="rules" class="nav-btn" style="background:none; border:none; font-size:12px;">Правила</button>
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 flex justify-around py-2 z-30 text-xs font-medium text-slate-500">
+    <button type="button" onclick="App.switchTab('cashier')" data-tab="cashier" class="nav-btn text-blue-600 font-bold flex flex-col items-center gap-0.5">
+      <span>Касса</span>
+    </button>
+    <button type="button" onclick="App.switchTab('cards')" data-tab="cards" class="nav-btn flex flex-col items-center gap-0.5">
+      <span>Мои карты</span>
+    </button>
+    <button type="button" onclick="App.switchTab('optimizer')" data-tab="optimizer" class="nav-btn flex flex-col items-center gap-0.5">
+      <span>Выбор</span>
+    </button>
+    <button type="button" onclick="App.switchTab('shops')" data-tab="shops" class="nav-btn flex flex-col items-center gap-0.5">
+      <span>Магазины</span>
+    </button>
+    <button type="button" onclick="App.switchTab('rules')" data-tab="rules" class="nav-btn flex flex-col items-center gap-0.5">
+      <span>Правила</span>
+    </button>
   </nav>
 
   <!-- Подключение модулей -->
