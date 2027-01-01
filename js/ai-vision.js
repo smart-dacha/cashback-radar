@@ -40,10 +40,11 @@ const AIVision = {
 
         const data = JSON.parse(jsonMatch[0]);
         if (data && Array.isArray(data.items) && data.items.length > 0) {
-          const normalizedBankId = (data.bankId === 'tcs' || !data.bankId) ? 'tbank' : data.bankId;
+          const normalizedBankId = (data.bankId === 'tcs' || !data.bankId) ? 'tbank' : String(data.bankId).trim().toLowerCase();
           return {
             bankId: normalizedBankId,
-            cardName: data.cardName || '',
+            bankName: data.bankName ? String(data.bankName).trim() : '',
+            cardName: data.cardName ? String(data.cardName).trim() : '',
             month: data.month || null,
             remainingSlots: Number(data.remainingSlots ?? data.slotsLimit) || 0,
             items: data.items.map(i => ({
@@ -72,7 +73,6 @@ const AIVision = {
   async fileToBase64(file) {
     const maxW = 800;
 
-    // Быстрый аппаратный путь для Android / современных браузеров
     if (window.createImageBitmap) {
       try {
         const bitmap = await createImageBitmap(file);
@@ -92,7 +92,6 @@ const AIVision = {
       }
     }
 
-    // Резервный путь через FileReader
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => {
@@ -139,9 +138,8 @@ const AIVision = {
       img.src = url;
     });
   },
-  // === СТЫК: СРАЗУ НИЖЕ ИДЁТ ЧАСТЬ 2 ===
-
-   // js/ai-vision.js — ЧАСТЬ 2 из 2
+  // === СТЫК 2: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
+  // js/ai-vision.js — ЧАСТЬ 2 из 2
   async fallbackLocalOCR(file) {
     if (!window.Tesseract) {
       await new Promise((resolve, reject) => {
@@ -223,7 +221,7 @@ const AIVision = {
     if (items.length === 0) {
       throw new Error(`Не удалось прочитать (${this.lastErrorDetails || 'пустой текст'})`);
     }
-    return { bankId, month: detectedMonth, remainingSlots: 0, items };
+    return { bankId, bankName: '', month: detectedMonth, remainingSlots: 0, items };
   },
 
   async parseBankRulesText(bankId, rawText) {
@@ -292,4 +290,3 @@ const AIVision = {
     return Array.isArray(data.shops) ? data.shops : [];
   }
 };
-
