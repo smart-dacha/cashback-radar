@@ -1,28 +1,15 @@
 // js/matcher.js — ЧАСТЬ 1 из 2
 const Matcher = {
-  // Определяет, привязана ли категория только к внутреннему сервису/приложению банка (не для обычной кассы)
   isServiceRestricted(categoryName, note = '') {
     const text = `${categoryName || ''} ${note || ''}`.toLowerCase();
     const markers = [
-      'в городе',
-      'в втб онлайн',
-      'живи с втб',
-      'яндекс лавк',
-      'яндекс ед',
-      'яндекс такс',
-      'яндекс заправк',
-      'яндекс афиш',
-      'деливери',
-      'путешествиях',
-      'только онлайн',
-      'онлайн-покупк',
-      'по qr',
-      'через qr'
+      'в городе', 'в втб онлайн', 'живи с втб',
+      'яндекс лавк', 'яндекс ед', 'яндекс такс', 'яндекс заправк', 'яндекс афиш',
+      'деливери', 'путешествиях', 'только онлайн', 'онлайн-покупк', 'по qr', 'через qr'
     ];
     return markers.some(m => text.includes(m));
   },
 
-  // Умный поиск МСС-кодов категории с учётом синонимов и правил всех банков
   getCategoryMccs(bank, categoryName) {
     const norm = String(categoryName || '').toLowerCase().replace(/[^а-яёa-z0-9\s]/g, '').trim();
     if (!norm) return [];
@@ -33,11 +20,9 @@ const Matcher = {
       'медицинские услуги': 'здоровье',
       'электроника и бытовая техника': 'техника',
       'связь интернет и тв': 'связь и телеком',
-      'подарки и творчество': 'развлечения',
       'афиши в городе': 'развлечения',
       'супермаркеты в городе': 'супермаркеты',
       'топливо в городе': 'топливо',
-      'искусство': 'развлечения',
       'еда и доставка': 'фастфуд',
       'яндекс лавка': 'супермаркеты',
       'яндекс такси': 'такси',
@@ -50,7 +35,7 @@ const Matcher = {
       if (catsObj[categoryName]) return catsObj[categoryName];
       for (const [key, codes] of Object.entries(catsObj)) {
         const kNorm = key.toLowerCase().replace(/[^а-яёa-z0-9\s]/g, '').trim();
-        if (kNorm === norm || kNorm === mapped || kNorm.includes(mapped) || mapped.includes(kNorm)) {
+        if (kNorm === norm || kNorm === mapped) {
           return codes;
         }
       }
@@ -68,7 +53,7 @@ const Matcher = {
     return [];
   },
 
-  // Поиск лучших карт под запрос (название магазина или 4-значный МСС)
+  // Поиск лучших карт под запрос: магазин, 4 цифры МСС ИЛИ название категории целиком
   findBestCards(query) {
     const q = String(query || '').trim().toLowerCase();
     if (!q) return { shop: null, matches: [] };
@@ -79,6 +64,7 @@ const Matcher = {
 
     let matchedShop = null;
     let targetMcc = null;
+    let isCategorySearch = false;
 
     if (/^\d{4}$/.test(q)) {
       targetMcc = q;
@@ -95,10 +81,26 @@ const Matcher = {
       );
       if (matchedShop) {
         targetMcc = matchedShop.mcc;
+      } else {
+        const matchedActive = activeCats.find(c => c.category.toLowerCase().includes(q));
+        if (matchedActive) {
+          isCategorySearch = true;
+          matchedShop = { id: 'cat_' + q, name: `Категория: ${matchedActive.category}`, mcc: '—', isCategory: true };
+        } else {
+          for (const bank of Object.values(rules)) {
+            const catKey = Object.keys(bank.categories || {}).find(k => k.toLowerCase().includes(q));
+            if (catKey) {
+              isCategorySearch = true;
+              targetMcc = bank.categories[catKey][0] || '—';
+              matchedShop = { id: 'cat_' + q, name: `Категория: ${catKey}`, mcc: targetMcc, isCategory: true };
+              break;
+            }
+          }
+        }
       }
     }
 
-    if (!targetMcc) {
+    if (!matchedShop) {
       return { shop: null, matches: [] };
     }
 
@@ -110,8 +112,9 @@ const Matcher = {
 
       const bankMccList = this.getCategoryMccs(bank, active.category);
       const isAllPurchases = active.category.toLowerCase().includes('все покупки');
+      const nameMatchesQuery = isCategorySearch && active.category.toLowerCase().includes(q);
 
-      if (bankMccList.includes(targetMcc) || isAllPurchases) {
+      if ((targetMcc && bankMccList.includes(targetMcc)) || nameMatchesQuery || isAllPurchases) {
         const isServiceOnly = this.isServiceRestricted(active.category, active.note);
         let noteText = active.note || '';
         if (isServiceOnly && !noteText) {
@@ -129,12 +132,11 @@ const Matcher = {
           note: noteText,
           cardName: active.cardName || '',
           isServiceOnly,
-          mcc: targetMcc
+          mcc: targetMcc || '—'
         });
       }
     });
 
-    // На кассе обычные карты для терминала всегда выше сервисных; внутри группы — по убыванию процента
     matches.sort((a, b) => {
       if (a.isServiceOnly !== b.isServiceOnly) {
         return a.isServiceOnly ? 1 : -1;
@@ -151,12 +153,8 @@ const Matcher = {
 
     // 1. Фиксируем уже выбранные ОФЛАЙН-категории и занятые ими МСС из «Моих карт»
     const fixedMccs = new Map();
-    const existingCountByBank = {};
 
     existingActiveCats.forEach(act => {
-      existingCountByBank[act.bankId] = (existingCountByBank[act.bankId] || 0) + 1;
-
-      // Сервисные категории (Яндекс Лавка, ВТБ Онлайн, Город) не перекрывают обычную оплату картой на кассе
       if (this.isServiceRestricted(act.category, act.note)) return;
 
       const bank = rules[act.bankId] || { name: act.bankId };
@@ -179,8 +177,7 @@ const Matcher = {
     const enriched = offers.map((off, index) => {
       const bank = rules[off.bankId] || { name: off.bankId };
       const mccs = this.getCategoryMccs(bank, off.category);
-      const limitForBank = bankLimitsMap[off.bankId] || defaultLimitPerBank;
-      const freeSlots = Math.max(0, limitForBank - (existingCountByBank[off.bankId] || 0));
+      const freeSlots = bankLimitsMap[off.bankId] ?? defaultLimitPerBank;
       const isService = this.isServiceRestricted(off.category, off.note);
       return { ...off, origIndex: index, mccs, freeSlots, isService };
     });
@@ -197,10 +194,8 @@ const Matcher = {
 
     for (const item of enriched) {
       const bank = rules[item.bankId] || { name: item.bankId };
-      const limitForBank = bankLimitsMap[item.bankId] || defaultLimitPerBank;
-      const alreadyUsed = existingCountByBank[item.bankId] || 0;
+      const remainingSlots = bankLimitsMap[item.bankId] ?? defaultLimitPerBank;
       const newlyPicked = addedCountByBank[item.bankId] || 0;
-      const remainingSlots = Math.max(0, limitForBank - alreadyUsed);
 
       const sameInBank = existingActiveCats.find(
         act => act.bankId === item.bankId && act.category.toLowerCase() === item.category.toLowerCase()
@@ -214,7 +209,7 @@ const Matcher = {
         continue;
       }
 
-      // Проверяем пересечение МСС с уже выбранными офлайн-категориями (только если текущий вариант тоже офлайн)
+      // Проверяем пересечение МСС с уже выбранными офлайн-категориями
       let fixedConflict = null;
       if (!item.isService) {
         for (const m of item.mccs) {
@@ -270,9 +265,7 @@ const Matcher = {
         evaluated.push({
           ...item,
           status: 'over_limit',
-          comment: remainingSlots === 0
-            ? `Лимит слотов банка заполнен (${alreadyUsed} из ${limitForBank})`
-            : `Сверх лимита слотов (оставалось: ${remainingSlots})`
+          comment: `Сверх лимита слотов (доступно на экране: ${remainingSlots})`
         });
         continue;
       }
