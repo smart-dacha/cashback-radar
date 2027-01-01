@@ -17,6 +17,7 @@ const DEFAULT_SHOPS = [
   { id: 'yarche', name: 'Ярче!', mcc: '5411', category: 'Супермаркеты', aliases: ['ярче'], favorite: false },
   { id: 'verny', name: 'Верный', mcc: '5411', category: 'Супермаркеты', aliases: ['верный'], favorite: false },
   { id: 'svetofor', name: 'Светофор / Маяк', mcc: '5411', category: 'Супермаркеты', aliases: ['светофор', 'маяк'], favorite: false },
+  { id: 'dobrotsen', name: 'Доброцен / Победа', mcc: '5411', category: 'Супермаркеты', aliases: ['доброцен', 'победа'], favorite: false },
   { id: 'da_market', name: 'ДА! (Дискаунтер)', mcc: '5411', category: 'Супермаркеты', aliases: ['да', 'супермаркет да'], favorite: false },
   { id: 'samokat', name: 'Самокат (Доставка)', mcc: '5411', category: 'Супермаркеты', aliases: ['самокат'], favorite: false },
   { id: 'yandex_lavka', name: 'Яндекс Лавка', mcc: '5411', category: 'Супермаркеты', aliases: ['яндекс лавка', 'лавка'], favorite: false },
@@ -24,19 +25,31 @@ const DEFAULT_SHOPS = [
   { id: 'bristol', name: 'Бристоль', mcc: '5499', category: 'Супермаркеты', aliases: ['бристоль'], favorite: false },
   { id: 'kuulklever', name: 'КуулКлевер (Мясновъ)', mcc: '5499', category: 'Супермаркеты', aliases: ['куулклевер', 'мяснов', 'мясновъ', 'отдохни'], favorite: false },
 
-  // --- ЛОКАЛЬНЫЕ СЕТИ И МАГАЗИНЫ ЯРОСЛАВЛЯ ---
+  // --- ЛОКАЛЬНЫЕ СЕТИ, ОТДЕЛЫ РЫНКОВ И ТЦ ЯРОСЛАВЛЯ ---
   { id: 'yar_lotos', name: 'Лотос (Ярославль)', mcc: '5411', category: 'Супермаркеты', aliases: ['лотос', 'магазин лотос'], favorite: false },
   { id: 'yar_atrus', name: 'Атрус (Фирменные магазины)', mcc: '5499', category: 'Супермаркеты', aliases: ['атрус', 'мясокомбинат атрус'], favorite: false },
   { id: 'yar_myasoslavl', name: 'Мясославль', mcc: '5499', category: 'Супермаркеты', aliases: ['мясославль'], favorite: false },
   { id: 'yar_volzhanin', name: 'Волжанин (Ярославский бройлер)', mcc: '5499', category: 'Супермаркеты', aliases: ['волжанин', 'ярославский бройлер'], favorite: false },
   { id: 'yar_dvurechye', name: 'Двуречье (Ярославль)', mcc: '5411', category: 'Супермаркеты', aliases: ['двуречье'], favorite: false },
   { id: 'yar_vash_hleb', name: 'Ваш Хлеб / Пекарни Ярославля', mcc: '5462', category: 'Супермаркеты', aliases: ['ваш хлеб', 'пекарня'], favorite: false },
+  { id: 'yar_ermolino', name: 'Ермолино (Полуфабрикаты)', mcc: '5499', category: 'Супермаркеты', aliases: ['ермолино', 'продукты ермолино'], favorite: false },
+  { id: 'yar_belarus_prod', name: 'Белорусские продукты / Вкус Белоруссии', mcc: '5499', category: 'Супермаркеты', aliases: ['белорусские продукты', 'белорусская колбаса'], favorite: false },
+  { id: 'yar_rybny_mir', name: 'Рыбный мир / Морепродукты / Икра', mcc: '5422', category: 'Супермаркеты', aliases: ['рыбный', 'рыба', 'морепродукты'], favorite: false },
+  { id: 'yar_syr_lavka', name: 'Сырная лавка / Молочный двор', mcc: '5451', category: 'Супермаркеты', aliases: ['сырная лавка', 'молочный'], favorite: false },
+  { id: 'yar_ovoshi_frukty', name: 'Овощи и фрукты / Сухофрукты (Отдел)', mcc: '5499', category: 'Супермаркеты', aliases: ['овощи фрукты', 'сухофрукты', 'орехи'], favorite: false },
+  { id: 'yar_planeta_odezhda', name: 'Планета Одежда Обувь / Смешные цены', mcc: '5651', category: 'Одежда и обувь', aliases: ['планета одежда', 'смешные цены'], favorite: false },
+  { id: 'yar_sunduk_megahand', name: 'Мегахенд / Вова / Сундук', mcc: '5931', category: 'Одежда и обувь', aliases: ['мегахенд', 'секонд хенд', 'сундук'], favorite: false },
+  { id: 'yar_tsvety_lavka', name: 'Цветы / Букетная лавка / Цветочный ряд', mcc: '5992', category: 'Цветы', aliases: ['цветы', 'цветочный', 'букет'], favorite: false },
+  { id: 'yar_hozmag', name: 'Хозтовары / Тысяча мелочей / Всё для дома', mcc: '5251', category: 'Дом и ремонт', aliases: ['хозтовары', 'тысяча мелочей'], favorite: false },
+  { id: 'yar_zoopavilion', name: 'Зоотовары / Ветлавка (Отдел в ТЦ)', mcc: '5995', category: 'Животные', aliases: ['зоотовары', 'корм для животных'], favorite: false },
   { id: 'yar_akson', name: 'Аксон (Строймаркет)', mcc: '5200', category: 'Дом и ремонт', aliases: ['аксон', 'akson'], favorite: false },
   { id: 'yar_kenguru', name: 'Кенгуру (Стройматериалы)', mcc: '5211', category: 'Дом и ремонт', aliases: ['кенгуру'], favorite: false },
   { id: 'yar_bazar', name: 'Кафе Базар / АндерСон Ярославль', mcc: '5812', category: 'Кафе и рестораны', aliases: ['базар', 'кафе базар'], favorite: false },
-  { id: 'yar_yargortrans', name: 'Яргортранс / Ярославский транспорт', mcc: '4111', category: 'Транспорт', aliases: ['яргортранс', 'якарта', 'транспорт ярославль'], favorite: false },
+  { id: 'yar_yargortrans', name: 'Яргортранс / ЯКарта (Транспорт Ярославль)', mcc: '4111', category: 'Транспорт', aliases: ['яргортранс', 'якарта', 'транспорт ярославль'], favorite: false },
+  { id: 'yar_dom_knigi', name: 'Ярославский Дом Книги / Мир Книг', mcc: '5942', category: 'Книги', aliases: ['дом книги', 'мир книг'], favorite: false },
+  { id: 'yar_optika', name: 'Ярославская Оптика / Линзмастер', mcc: '8043', category: 'Оптика и медицина', aliases: ['линзмастер', 'ярославская оптика'], favorite: false },
 
-  // --- ЛОКАЛЬНЫЕ СЕТИ МОСКВЫ И ПОДМОСКОВЬЯ ---
+  // --- ЛОКАЛЬНЫЕ СЕТИ МОСКВЫ И САНКТ-ПЕТЕРБУРГА ---
   { id: 'msk_bahetle', name: 'Бахетле', mcc: '5411', category: 'Супермаркеты', aliases: ['бахетле'], favorite: false },
   { id: 'msk_miratorg', name: 'Мираторг (Супермаркет)', mcc: '5411', category: 'Супермаркеты', aliases: ['мираторг'], favorite: false },
   { id: 'msk_globus_gurme', name: 'Глобус Гурмэ', mcc: '5411', category: 'Супермаркеты', aliases: ['глобус гурмэ'], favorite: false },
@@ -46,24 +59,25 @@ const DEFAULT_SHOPS = [
   { id: 'msk_grabli', name: 'Грабли / Му-Му', mcc: '5812', category: 'Кафе и рестораны', aliases: ['грабли', 'му му', 'му-му'], favorite: false },
   { id: 'msk_karavaevy', name: 'Кулинарная лавка братьев Караваевых', mcc: '5814', category: 'Фастфуд', aliases: ['караваевы', 'братья караваевы'], favorite: false },
   { id: 'msk_samson_pharma', name: 'Самсон-Фарма / Неофарм', mcc: '5912', category: 'Аптеки', aliases: ['самсон фарма', 'неофарм'], favorite: false },
-  // === СТЫК 2: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
-  // data/shops.js — ЧАСТЬ 2 из 3
-  // --- ЛОКАЛЬНЫЕ СЕТИ САНКТ-ПЕТЕРБУРГА И ЛЕНОБЛАСТИ ---
   { id: 'spb_semishagoff', name: 'Семишагофф', mcc: '5411', category: 'Супермаркеты', aliases: ['семишагофф', 'семишагов'], favorite: false },
   { id: 'spb_real', name: 'Реалъ (Свежие продукты)', mcc: '5411', category: 'Супермаркеты', aliases: ['реал', 'реалъ'], favorite: false },
   { id: 'spb_prism_land', name: 'Лэнд / Стокманн Гастроном', mcc: '5411', category: 'Супермаркеты', aliases: ['лэнд', 'стокманн'], favorite: false },
   { id: 'spb_bushe', name: 'Буше (Пекарня-кондитерская)', mcc: '5462', category: 'Фастфуд', aliases: ['буше'], favorite: false },
   { id: 'spb_tseh85', name: 'ЦЕХ 85', mcc: '5462', category: 'Фастфуд', aliases: ['цех 85', 'цех85'], favorite: false },
   { id: 'spb_volchek', name: 'Булочные Ф. Вольчека', mcc: '5462', category: 'Фастфуд', aliases: ['вольчек', 'булочная вольчека'], favorite: false },
-  { id: 'spb_lyudilyubyat', name: 'ЛюдиЛюбят (Хлебница)', mcc: '5462', category: 'Фастфуд', aliases: ['люди любят', 'людилюбят'], favorite: false },
+  { id: 'spb_lyudilyubyat', name: 'ЛюдиЛюбят / Хлебник', mcc: '5462', category: 'Фастфуд', aliases: ['люди любят', 'людилюбят', 'хлебник'], favorite: false },
   { id: 'spb_sever_metropol', name: 'Север-Метрополь', mcc: '5462', category: 'Фастфуд', aliases: ['север метрополь', 'север'], favorite: false },
-  { id: 'spb_bakers', name: 'Хлебник (Пекарня)', mcc: '5462', category: 'Фастфуд', aliases: ['хлебник'], favorite: false },
   { id: 'spb_maksidom', name: 'Максидом', mcc: '5200', category: 'Дом и ремонт', aliases: ['максидом'], favorite: false },
   { id: 'spb_nevis', name: 'Аптека Невис / Озерки', mcc: '5912', category: 'Аптеки', aliases: ['невис', 'озерки'], favorite: false },
   { id: 'spb_podorozhnik', name: 'Подорожник / Метро СПб', mcc: '4111', category: 'Транспорт', aliases: ['подорожник', 'метро спб'], favorite: false },
   { id: 'spb_tokyocity', name: 'ТОКИО-CITY / Евразия', mcc: '5812', category: 'Кафе и рестораны', aliases: ['токио сити', 'евразия'], favorite: false },
+---
 
-  // --- ОБЩЕРОССИЙСКИЕ КАФЕ, ФАСТФУД И ДОСТАВКА ---
+### `data/shops.js` — Часть 2 из 3 (вставить сразу после `=== СТЫК 2 ===` до метки `=== СТЫК 3 ===`)
+
+```javascript
+  // data/shops.js — ЧАСТЬ 2 из 3
+  // --- КАФЕ, ФАСТФУД И ДОСТАВКА ---
   { id: 'vkusno_tochka', name: 'Вкусно — и точка', mcc: '5814', category: 'Фастфуд', aliases: ['вкусно и точка', 'макдональдс', 'мак'], favorite: true },
   { id: 'rostics', name: 'Rostic’s / KFC', mcc: '5814', category: 'Фастфуд', aliases: ['ростикс', 'кфс', 'kfc', 'rostics'], favorite: false },
   { id: 'burger_king', name: 'Бургер Кинг', mcc: '5814', category: 'Фастфуд', aliases: ['бургер кинг', 'бк', 'burger king'], favorite: false },
@@ -71,9 +85,9 @@ const DEFAULT_SHOPS = [
   { id: 'teremok', name: 'Теремок', mcc: '5814', category: 'Фастфуд', aliases: ['теремок'], favorite: false },
   { id: 'kroshka_kartoshka', name: 'Крошка Картошка', mcc: '5814', category: 'Фастфуд', aliases: ['крошка картошка'], favorite: false },
   { id: 'shokoladnitsa', name: 'Шоколадница', mcc: '5812', category: 'Кафе и рестораны', aliases: ['шоколадница'], favorite: false },
-  { id: 'cofix', name: 'Cofix', mcc: '5814', category: 'Фастфуд', aliases: ['кофикс', 'cofix'], favorite: false },
-  { id: 'one_price_coffee', name: 'One Price Coffee', mcc: '5814', category: 'Фастфуд', aliases: ['ван прайс кофе', 'one price coffee'], favorite: false },
-  { id: 'surf_coffee', name: 'Surf Coffee', mcc: '5814', category: 'Фастфуд', aliases: ['серф кофе', 'surf coffee'], favorite: false },
+  { id: 'cofix', name: 'Cofix / One Price Coffee / Surf Coffee', mcc: '5814', category: 'Фастфуд', aliases: ['кофикс', 'ван прайс кофе', 'серф кофе', 'cofix'], favorite: false },
+  { id: 'yar_cinnabon', name: 'Cinnabon (Синнабон) / Кофе Хауз', mcc: '5814', category: 'Фастфуд', aliases: ['синнабон', 'кофе хауз', 'cinnabon'], favorite: false },
+  { id: 'yar_tashir_sushi', name: 'Ташир Пицца / Суши Wok / Сбарро', mcc: '5814', category: 'Фастфуд', aliases: ['ташир пицца', 'суши вок', 'сбарро'], favorite: false },
   { id: 'tanuki', name: 'Тануки / Якитория', mcc: '5812', category: 'Кафе и рестораны', aliases: ['тануки', 'якитория'], favorite: false },
   { id: 'yandex_eda', name: 'Яндекс Еда', mcc: '5812', category: 'Кафе и рестораны', aliases: ['яндекс еда'], favorite: false },
   { id: 'market_delivery', name: 'Маркет Деливери (Delivery Club)', mcc: '5812', category: 'Кафе и рестораны', aliases: ['деливери', 'деливери клаб', 'маркет деливери'], favorite: false },
@@ -86,15 +100,14 @@ const DEFAULT_SHOPS = [
   { id: 'teboil', name: 'Teboil (Шелл)', mcc: '5541', category: 'Топливо и АЗС', aliases: ['тебойл', 'teboil', 'шелл'], favorite: false },
   { id: 'yandex_zapravki', name: 'Яндекс Заправки', mcc: '5542', category: 'Топливо и АЗС', aliases: ['яндекс заправки', 'заправки'], favorite: false },
   { id: 'exist_emex', name: 'Exist / Автодок / Emex', mcc: '5533', category: 'Автотовары', aliases: ['экзист', 'автодок', 'емекс', 'exist', 'autodoc'], favorite: false },
-  { id: 'bi_bi', name: 'БИ-БИ / Авто49 / Русь', mcc: '5533', category: 'Автотовары', aliases: ['би би', 'авто49', 'авторусь'], favorite: false },
+  { id: 'bi_bi', name: 'БИ-БИ / Авто49 / АвтоРусь', mcc: '5533', category: 'Автотовары', aliases: ['би би', 'авто49', 'авторусь'], favorite: false },
   { id: 'yandex_go', name: 'Яндекс Go (Такси)', mcc: '4121', category: 'Такси', aliases: ['яндекс такси', 'яндекс го', 'такси'], favorite: true },
   { id: 'uber_ru', name: 'Uber Russia / Такси Максим', mcc: '4121', category: 'Такси', aliases: ['убер', 'uber', 'максим'], favorite: false },
   { id: 'mos_transport', name: 'Московский транспорт / Тройка', mcc: '4111', category: 'Транспорт', aliases: ['тройка', 'метро москвы', 'мосгортранс', 'цппк'], favorite: false },
   { id: 'rzd', name: 'РЖД (Билеты)', mcc: '4112', category: 'Транспорт', aliases: ['ржд', 'поезд', 'электричка'], favorite: false },
   { id: 'delimobil', name: 'Делимобиль / Ситидрайв / Драйв', mcc: '7512', category: 'Каршеринг', aliases: ['делимобиль', 'ситидрайв', 'яндекс драйв', 'каршеринг'], favorite: false },
-  // === СТЫК 3: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 3 ===
-  // data/shops.js — ЧАСТЬ 3 из 3
-  // --- АПТЕКИ И МЕДИЦИНА ---
+
+  // --- АПТЕКИ, МЕДИЦИНА И ОПТИКА ---
   { id: 'rigla', name: 'Аптека Ригла / Будь Здоров!', mcc: '5912', category: 'Аптеки', aliases: ['ригла', 'будь здоров'], favorite: false },
   { id: 'gorzdrav', name: 'Горздрав / 36.6', mcc: '5912', category: 'Аптеки', aliases: ['горздрав', '36 и 6', 'аптека 36.6'], favorite: false },
   { id: 'apteka_ru', name: 'Аптека.ру / Планета Здоровья', mcc: '5912', category: 'Аптеки', aliases: ['аптека ру', 'планета здоровья'], favorite: false },
@@ -103,44 +116,85 @@ const DEFAULT_SHOPS = [
   { id: 'zdravcity', name: 'Здравсити / Апрель', mcc: '5912', category: 'Аптеки', aliases: ['здравсити', 'аптека апрель'], favorite: false },
   { id: 'vita_apteka', name: 'Аптека Вита / Максавит', mcc: '5912', category: 'Аптеки', aliases: ['вита', 'аптека вита', 'максавит'], favorite: false },
   { id: 'invitro', name: 'Инвитро / Гемотест / Хеликс', mcc: '8071', category: 'Медицина', aliases: ['инвитро', 'гемотест', 'хеликс', 'анализы'], favorite: false },
+  { id: 'ochkarik', name: 'Очкарик / Айкрафт / Счастливый взгляд', mcc: '8043', category: 'Оптика и медицина', aliases: ['очкарик', 'айкрафт', 'счастливый взгляд', 'оптика'], favorite: false },
 
-  // --- ОДЕЖДА, ОБУВЬ, СПОРТ И ДЕТСКИЕ ТОВАРЫ ---
-  { id: 'sportmaster', name: 'Спортмастер', mcc: '5941', category: 'Спорттовары', aliases: ['спортмастер', 'спорт мастер'], favorite: true },
-  { id: 'desport', name: 'Desport (Декатлон)', mcc: '5941', category: 'Спорттовары', aliases: ['деспорт', 'декатлон', 'desport'], favorite: false },
-  { id: 'kant_trial', name: 'Кант / Триал-Спорт', mcc: '5941', category: 'Спорттовары', aliases: ['кант', 'триал спорт'], favorite: false },
+  // --- ОДЕЖДА, БЕЛЬЁ, АКСЕССУАРЫ И ДЕТСКИЕ ТОВАРЫ ---
   { id: 'ostin', name: 'O’STIN (Остин)', mcc: '5651', category: 'Одежда и обувь', aliases: ['остин', 'ostin', 'о’стин'], favorite: true },
   { id: 'gloria_jeans', name: 'Gloria Jeans', mcc: '5651', category: 'Одежда и обувь', aliases: ['глория джинс', 'gloria jeans'], favorite: false },
   { id: 'befree_zarina', name: 'Befree / Zarina / Love Republic / Sela', mcc: '5651', category: 'Одежда и обувь', aliases: ['бифри', 'зарина', 'лав репаблик', 'села', 'sela', 'befree'], favorite: false },
   { id: 'lime', name: 'LIMÉ / MAAG / ECRU / DUB', mcc: '5621', category: 'Одежда и обувь', aliases: ['лайм', 'lime', 'мааг', 'maag', 'зара'], favorite: false },
-  { id: 'zolla', name: 'Zolla / ТВОЕ / Funday', mcc: '5651', category: 'Одежда и обувь', aliases: ['золла', 'zolla', 'твое', 'фандей', 'funday'], favorite: false },
-  { id: 'kari', name: 'Kari / Zenden / Belwest', mcc: '5661', category: 'Одежда и обувь', aliases: ['кари', 'kari', 'зенден', 'белвест'], favorite: false },
-  { id: 'rendez_vous', name: 'Rendez-Vous / Эконика', mcc: '5661', category: 'Одежда и обувь', aliases: ['рандеву', 'rendez vous', 'эконика'], favorite: false },
+  { id: 'yar_elis', name: 'ELIS / LALIS / 20LINE', mcc: '5621', category: 'Одежда и обувь', aliases: ['элис', 'лалис', 'elis', 'lalis'], favorite: false },
+  { id: 'yar_pompa', name: 'Pompa / Charuel / 12 STOREEZ', mcc: '5621', category: 'Одежда и обувь', aliases: ['помпа', 'шаруэль', '12 сториз', 'pompa', '12 storeez'], favorite: false },
+  { id: 'snezhnaya_koroleva', name: 'Снежная Королева', mcc: '5651', category: 'Одежда и обувь', aliases: ['снежная королева'], favorite: false },
+  { id: 'henderson', name: 'HENDERSON (Хендерсон)', mcc: '5611', category: 'Одежда и обувь', aliases: ['хендерсон', 'henderson'], favorite: false },
+  { id: 'yar_kanzler', name: 'KANZLER / Marco Bonne’ / Сударь', mcc: '5611', category: 'Одежда и обувь', aliases: ['канцлер', 'сударь', 'марко бонне', 'kanzler'], favorite: false },
+  { id: 'finn_flare', name: 'Finn Flare / Baon', mcc: '5651', category: 'Одежда и обувь', aliases: ['финн флеер', 'баон', 'finn flare', 'baon'], favorite: false },
+  { id: 'colins', name: 'Colin’s / LC Waikiki', mcc: '5651', category: 'Одежда и обувь', aliases: ['колинс', 'вайкики', 'colins'], favorite: false },
+  { id: 'zolla', name: 'Zolla / ТВОЕ / Funday / Oodji / Incity', mcc: '5651', category: 'Одежда и обувь', aliases: ['золла', 'твое', 'фандей', 'оджи', 'инсити', 'zolla'], favorite: false },
+  { id: 'yar_lingerie', name: 'Милавица / Incanto / Calzedonia / Tezenis', mcc: '5631', category: 'Одежда и обувь', aliases: ['милавица', 'инканто', 'кальцедония', 'тезенис', 'milavitsa'], favorite: false },
+  { id: 'yar_imperia_sumok', name: 'Империя Сумок / Askent / Marmalato', mcc: '5948', category: 'Аксессуары и сумки', aliases: ['империя сумок', 'аскент', 'мармалато', 'marmalato'], favorite: false },
   { id: 'detmir', name: 'Детский мир', mcc: '5641', category: 'Детские товары', aliases: ['детский мир', 'дм'], favorite: false },
+  { id: 'acoola_gulliver', name: 'Acoola / Gulliver / Motherbear', mcc: '5641', category: 'Детские товары', aliases: ['акула', 'гулливер', 'мазербеар', 'acoola'], favorite: false },
   { id: 'familia', name: 'Familia / Offprice', mcc: '5651', category: 'Одежда и обувь', aliases: ['фамилия', 'familia', 'оффпрайс'], favorite: false },
+  // === СТЫК 3: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 3 ===
+    // data/shops.js — ЧАСТЬ 3 из 3
+  // --- ОБУВНЫЕ СЕТИ ---
+  { id: 'francesco_donni', name: 'Francesco Donni (Франческо Донни)', mcc: '5661', category: 'Обувь', aliases: ['франческо донни', 'francesco donni', 'донни'], favorite: false },
+  { id: 'kari', name: 'Kari / Zenden / Belwest', mcc: '5661', category: 'Обувь', aliases: ['кари', 'kari', 'зенден', 'белвест'], favorite: false },
+  { id: 'rendez_vous', name: 'Rendez-Vous / Эконика', mcc: '5661', category: 'Обувь', aliases: ['рандеву', 'rendez vous', 'эконика'], favorite: false },
+  { id: 'ralf_ringer', name: 'Ralf Ringer (Ральф Рингер)', mcc: '5661', category: 'Обувь', aliases: ['ральф рингер', 'ralf ringer'], favorite: false },
+  { id: 'mascotte', name: 'Mascotte', mcc: '5661', category: 'Обувь', aliases: ['маскотт', 'mascotte'], favorite: false },
+  { id: 'thomas_munz', name: 'Thomas Münz / Salamander', mcc: '5661', category: 'Обувь', aliases: ['томас мюнц', 'саламандер', 'thomas munz', 'salamander'], favorite: false },
+  { id: 'tj_chester', name: 'TJ Collection / Chester / Carnaby', mcc: '5661', category: 'Обувь', aliases: ['честер', 'ти джей', 'карнаби', 'chester', 'tj collection'], favorite: false },
+  { id: 'tervolina', name: 'Tervolina (Терволина)', mcc: '5661', category: 'Обувь', aliases: ['терволина', 'tervolina'], favorite: false },
+  { id: 'unichel', name: 'Юничел', mcc: '5661', category: 'Обувь', aliases: ['юничел'], favorite: false },
+  { id: 'obuv_rossii', name: 'Respect / Tamaris / Rieker', mcc: '5661', category: 'Обувь', aliases: ['респект', 'тамарис', 'рикер', 'respect', 'rieker'], favorite: false },
+  { id: 'yar_monro', name: 'Монро (Обувь)', mcc: '5661', category: 'Обувь', aliases: ['монро', 'monro'], favorite: false },
+  { id: 'yar_paolo_conte', name: 'Paolo Conte / El Tempo', mcc: '5661', category: 'Обувь', aliases: ['паоло конте', 'эль темпо', 'paolo conte'], favorite: false },
 
-  // --- ДОМ, РЕМОНТ И МЕБЕЛЬ ---
+  // --- СПОРТТОВАРЫ, ФИТНЕС-КЛУБЫ И СЕКЦИИ ---
+  { id: 'sportmaster', name: 'Спортмастер', mcc: '5941', category: 'Спорттовары', aliases: ['спортмастер', 'спорт мастер'], favorite: true },
+  { id: 'desport', name: 'Desport (Декатлон)', mcc: '5941', category: 'Спорттовары', aliases: ['деспорт', 'декатлон', 'desport'], favorite: false },
+  { id: 'kant_trial', name: 'Кант / Триал-Спорт', mcc: '5941', category: 'Спорттовары', aliases: ['кант', 'триал спорт'], favorite: false },
+  { id: 'sport_worldclass', name: 'World Class / ФизКульт', mcc: '7997', category: 'Спорт и фитнес', aliases: ['ворлд класс', 'физкульт', 'world class'], favorite: false },
+  { id: 'sport_loft_fitness', name: 'Loft Fitness (Лофт Фитнес Ярославль)', mcc: '7997', category: 'Спорт и фитнес', aliases: ['лофт фитнес', 'loft fitness'], favorite: false },
+  { id: 'sport_ddx', name: 'DDX Fitness / Spirit. Fitness', mcc: '7997', category: 'Спорт и фитнес', aliases: ['ддх', 'спирит фитнес', 'ddx'], favorite: false },
+  { id: 'sport_stil_zhizni', name: 'Стиль Жизни / Гравитация (Ярославль)', mcc: '7997', category: 'Спорт и фитнес', aliases: ['стиль жизни', 'гравитация'], favorite: false },
+  { id: 'sport_bright_fit', name: 'Bright Fit / X-Fit', mcc: '7997', category: 'Спорт и фитнес', aliases: ['брайт фит', 'икс фит', 'xfit'], favorite: false },
+  { id: 'sport_pool_lazurny', name: 'Бассейн Лазурный / Шинник / Автомобилист', mcc: '7997', category: 'Спорт и фитнес', aliases: ['лазурный', 'бассейн', 'шинник'], favorite: false },
+  { id: 'sport_arena2000', name: 'Арена-2000 / ХК Локомотив (Кассы и секции)', mcc: '7941', category: 'Спорт и фитнес', aliases: ['арена 2000', 'локомотив', 'хоккей'], favorite: false },
+  { id: 'sport_kids_section', name: 'Детские спортивные секции / Гимнастика / Единоборства', mcc: '7997', category: 'Спорт и фитнес', aliases: ['секция', 'детский спорт', 'тренировки', 'единоборства', 'бассейн детский'], favorite: false },
+
+  // --- САЛОНЫ КРАСОТЫ, ПАРИКМАХЕРСКИЕ И КОСМЕТИКА ---
+  { id: 'gold_apple', name: 'Золотое Яблоко', mcc: '5977', category: 'Красота', aliases: ['золотое яблоко', 'зя'], favorite: false },
+  { id: 'letual', name: 'Лэтуаль / РИВ ГОШ / Иль де Ботэ', mcc: '5977', category: 'Красота', aliases: ['лэтуаль', 'летуаль', 'рив гош', 'иль де ботэ'], favorite: false },
+  { id: 'magnit_kosmetik', name: 'Магнит Косметик / Подружка / Улыбка радуги', mcc: '5977', category: 'Красота', aliases: ['магнит косметик', 'подружка', 'улыбка радуги'], favorite: false },
+  { id: 'beauty_tsiryulnik', name: 'ЦирюльникЪ / Чио Чио / Супермен', mcc: '7230', category: 'Красота', aliases: ['цирюльник', 'чио чио', 'супермен', 'парикмахерская'], favorite: false },
+  { id: 'beauty_barbershop', name: 'TopGun / OldBoy / Britva / Borodach (Барбершопы)', mcc: '7230', category: 'Красота', aliases: ['топган', 'олдбой', 'бритва', 'бородач', 'барбершоп'], favorite: false },
+  { id: 'beauty_nails', name: '4hands / Пальчики / Студия маникюра', mcc: '7230', category: 'Красота', aliases: ['пальчики', 'маникюр', 'ногти', '4hands'], favorite: false },
+  { id: 'beauty_laser', name: 'Подружки / Laser Love (Лазерная эпиляция)', mcc: '7230', category: 'Красота', aliases: ['лазер лав', 'эпиляция', 'косметология'], favorite: false },
+  { id: 'beauty_salon_local', name: 'Салон красоты / Стрижка / Окрашивание', mcc: '7230', category: 'Красота', aliases: ['салон красоты', 'стрижка', 'брови', 'ресницы'], favorite: false },
+
+  // --- ДОМ, РЕМОНТ, ТЕХНИКА, ЗООТОВАРЫ, КНИГИ И МАРКЕТПЛЕЙСЫ ---
   { id: 'lemana_pro', name: 'Лемана ПРО (Леруа Мерлен)', mcc: '5200', category: 'Дом и ремонт', aliases: ['лемана про', 'леруа мерлен', 'леруа'], favorite: false },
   { id: 'petrovich', name: 'Петрович', mcc: '5211', category: 'Дом и ремонт', aliases: ['петрович'], favorite: false },
   { id: 'obi', name: 'OBI (ОБИ) / Бауцентр', mcc: '5200', category: 'Дом и ремонт', aliases: ['оби', 'obi', 'бауцентр'], favorite: false },
   { id: 'vseinstrumenti', name: 'ВсеИнструменты.ру', mcc: '5251', category: 'Дом и ремонт', aliases: ['все инструменты', 'всеинструменты'], favorite: false },
   { id: 'hoff', name: 'Hoff / Диван.ру', mcc: '5712', category: 'Дом и ремонт', aliases: ['хофф', 'hoff', 'диван ру'], favorite: false },
   { id: 'askona', name: 'Аскона / Орматек', mcc: '5712', category: 'Дом и ремонт', aliases: ['аскона', 'орматек'], favorite: false },
-  { id: 'fix_price', name: 'Fix Price / Галамарт / Модис', mcc: '5331', category: 'Дом и ремонт', aliases: ['фикс прайс', 'fix price', 'галамарт'], favorite: false },
-  { id: 'kuchenland', name: 'Kuchenland / Gipfel / Посуда Центр', mcc: '5719', category: 'Дом и ремонт', aliases: ['кюхенленд', 'гипфел', 'посуда центр'], favorite: false },
-
-  // --- ЭЛЕКТРОНИКА, КОСМЕТИКА, ЗООТОВАРЫ, КНИГИ И МАРКЕТПЛЕЙСЫ ---
-  { id: 'mvideo', name: 'М.Видео / Эльдорадо', mcc: '5722', category: 'Техника', aliases: ['мвидео', 'м видео', 'эльдорадо'], favorite: false },
-  { id: 'dns', name: 'DNS / Ситилинк', mcc: '5732', category: 'Техника', aliases: ['днс', 'dns', 'ситилинк'], favorite: false },
-  { id: 'restore', name: 'restore: / Технопарк / re:Store', mcc: '5732', category: 'Техника', aliases: ['рестор', 'технопарк', 'restore'], favorite: false },
-  { id: 'gold_apple', name: 'Золотое Яблоко', mcc: '5977', category: 'Красота', aliases: ['золотое яблоко', 'зя'], favorite: false },
-  { id: 'letual', name: 'Лэтуаль / РИВ ГОШ / Иль де Ботэ', mcc: '5977', category: 'Красота', aliases: ['лэтуаль', 'летуаль', 'рив гош', 'иль де ботэ'], favorite: false },
-  { id: 'magnit_kosmetik', name: 'Магнит Косметик / Подружка / Улыбка радуги', mcc: '5977', category: 'Красота', aliases: ['магнит косметик', 'подружка', 'улыбка радуги'], favorite: false },
+  { id: 'fix_price', name: 'Fix Price / Галамарт / Домовой / Порядок', mcc: '5331', category: 'Дом и ремонт', aliases: ['фикс прайс', 'fix price', 'галамарт', 'домовой', 'порядок'], favorite: false },
+  { id: 'yar_cozy_home', name: 'Cozy Home / Togas / Cleanelly', mcc: '5714', category: 'Дом и ремонт', aliases: ['кози хоум', 'тогас', 'клинелли', 'cozy home', 'togas'], favorite: false },
+  { id: 'yar_fissman', name: 'Fissman / Williams Oliver / Kuchenland / Gipfel', mcc: '5719', category: 'Дом и ремонт', aliases: ['фиссман', 'вильямс оливер', 'кюхенленд', 'гипфел'], favorite: false },
+  { id: 'mvideo', name: 'М.Видео / Эльдорадо / Haier / Bork', mcc: '5722', category: 'Техника', aliases: ['мвидео', 'м видео', 'эльдорадо', 'хаер', 'борк'], favorite: false },
+  { id: 'dns', name: 'DNS / Ситилинк / Xiaomi / iPort', mcc: '5732', category: 'Техника', aliases: ['днс', 'dns', 'ситилинк', 'сяоми', 'айпорт'], favorite: false },
+  { id: 'yar_karcher', name: 'Kärcher (Керхер)', mcc: '5722', category: 'Техника', aliases: ['керхер', 'кёрхер', 'karcher'], favorite: false },
+  { id: 'sokolov_sunlight', name: 'SOKOLOV / SUNLIGHT / 585 Золотой / ADAMAS', mcc: '5944', category: 'Ювелирные изделия', aliases: ['соколов', 'санлайт', '585', 'адамас', 'adamas'], favorite: false },
   { id: 'chetyre_lapy', name: 'Четыре Лапы / Бетховен / Зоозавр', mcc: '5995', category: 'Животные', aliases: ['четыре лапы', '4 лапы', 'бетховен', 'зоозавр'], favorite: false },
   { id: 'ozon', name: 'Ozon (Маркетплейс)', mcc: '5262', category: 'Маркетплейсы', aliases: ['озон', 'ozon'], favorite: false },
   { id: 'wildberries', name: 'Wildberries', mcc: '5262', category: 'Маркетплейсы', aliases: ['вайлдберриз', 'вб', 'wildberries'], favorite: false },
   { id: 'yandex_market', name: 'Яндекс Маркет / Мегамаркет', mcc: '5262', category: 'Маркетплейсы', aliases: ['яндекс маркет', 'маркет', 'мегамаркет'], favorite: false },
   { id: 'chitai_gorod', name: 'Читай-город / Буквоед / Лабиринт', mcc: '5942', category: 'Книги', aliases: ['читай город', 'буквоед', 'лабиринт'], favorite: false },
   { id: 'leonardo', name: 'Леонардо (Хобби-гипермаркет)', mcc: '5945', category: 'Хобби и творчество', aliases: ['леонардо'], favorite: false },
-  { id: 'cinema_park', name: 'Кинотеатр (Синема Парк / Каро / Киномакс)', mcc: '7832', category: 'Развлечения', aliases: ['синема парк', 'каро', 'киномакс', 'кино'], favorite: false },
-  { id: 'yandex_afisha', name: 'Яндекс Афиша / Kassir.ru / МТС Live', mcc: '7922', category: 'Развлечения', aliases: ['яндекс афиша', 'афиша', 'кассир', 'мтс лайв'], favorite: false }
+  { id: 'yar_kinomax', name: 'Киномакс / Синема Стар / Синема Парк / Каро', mcc: '7832', category: 'Развлечения', aliases: ['киномакс', 'синема стар', 'синема парк', 'каро', 'кино'], favorite: false },
+  { id: 'yandex_afisha', name: 'Яндекс Афиша / Kassir.ru / Космик / PlayLab', mcc: '7922', category: 'Развлечения', aliases: ['яндекс афиша', 'афиша', 'кассир', 'космик', 'плейлаб'], favorite: false }
 ];
