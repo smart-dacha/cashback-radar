@@ -173,6 +173,23 @@ const Storage = {
     localStorage.setItem(this.KEYS.CUSTOM_BANK_RULES, JSON.stringify(custom));
   },
 
+  addCustomBank(name) {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return 'tbank';
+    const bankId = 'custom_' + Date.now().toString(36);
+    const raw = localStorage.getItem(this.KEYS.CUSTOM_BANK_RULES);
+    const custom = raw ? JSON.parse(raw) : {};
+    custom[bankId] = {
+      name: cleanName,
+      color: '#4F46E5',
+      textColor: '#FFFFFF',
+      categories: { 'Все покупки': [] }
+    };
+    localStorage.setItem(this.KEYS.CUSTOM_BANK_RULES, JSON.stringify(custom));
+    return bankId;
+  },
+
+  
   getApiSettings() {
     const raw = localStorage.getItem(this.KEYS.API_SETTINGS);
     return raw ? JSON.parse(raw) : { endpoint: '', apiKey: '', model: 'gpt-4o-mini' };
