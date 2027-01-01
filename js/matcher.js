@@ -1,10 +1,7 @@
 // js/matcher.js — ЧАСТЬ 1 из 2
 const Matcher = {
   // Умный поиск МСС-кодов категории с учётом синонимов и формулировок разных банков
-  getCategoryMccs(bank, categoryName) {
-    if (!bank || !bank.categories) return [];
-    if (bank.categories[categoryName]) return bank.categories[categoryName];
-
+    getCategoryMccs(bank, categoryName) {
     const norm = String(categoryName || '').toLowerCase().replace(/[^а-яёa-z0-9\s]/g, '').trim();
     if (!norm) return [];
 
@@ -17,15 +14,36 @@ const Matcher = {
       'подарки и творчество': 'развлечения',
       'афиши в городе': 'развлечения',
       'супермаркеты в городе': 'супермаркеты',
-      'топливо в городе': 'топливо'
+      'топливо в городе': 'топливо',
+      'искусство': 'развлечения',
+      'еда и доставка': 'фастфуд',
+      'яндекс лавка': 'супермаркеты',
+      'яндекс такси': 'такси',
+      'яндекс заправки': 'топливо'
     };
     const mapped = synonyms[norm] || norm;
 
-    for (const [key, codes] of Object.entries(bank.categories)) {
-      const kNorm = key.toLowerCase().replace(/[^а-яёa-z0-9\s]/g, '').trim();
-      if (kNorm === norm || kNorm === mapped || kNorm.includes(mapped) || mapped.includes(kNorm)) {
-        return codes;
+    const searchInCategories = (catsObj) => {
+      if (!catsObj) return null;
+      if (catsObj[categoryName]) return catsObj[categoryName];
+      for (const [key, codes] of Object.entries(catsObj)) {
+        const kNorm = key.toLowerCase().replace(/[^а-яёa-z0-9\s]/g, '').trim();
+        if (kNorm === norm || kNorm === mapped || kNorm.includes(mapped) || mapped.includes(kNorm)) {
+          return codes;
+        }
       }
+      return null;
+    };
+
+    // 1. Сначала ищем в правилах самого банка
+    const direct = searchInCategories(bank?.categories);
+    if (direct && direct.length > 0) return direct;
+
+    // 2. Если в этом банке категория не описана — берём её стандартные МСС из любого другого банка
+    const allRules = Storage.getBankRules();
+    for (const otherBank of Object.values(allRules)) {
+      const fallback = searchInCategories(otherBank?.categories);
+      if (fallback && fallback.length > 0) return fallback;
     }
     return [];
   },
