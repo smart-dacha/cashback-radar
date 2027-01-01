@@ -47,10 +47,16 @@ const App = {
       }
     });
 
-    document.querySelectorAll('.nav-btn, nav button').forEach(btn => {
+       document.querySelectorAll('.nav-btn, nav button').forEach(btn => {
       const btnTab = btn.dataset.tab || (btn.getAttribute('onclick') || '').match(/'([^']+)'/)?.[1];
-      btn.classList.toggle('active', btnTab === tabName);
+      const isActive = btnTab === tabName;
+      btn.classList.toggle('active', isActive);
+      btn.classList.toggle('text-blue-600', isActive);
+      btn.classList.toggle('font-bold', isActive);
+      btn.classList.toggle('text-slate-500', !isActive);
+      btn.style.color = isActive ? '#2563eb' : '#64748b';
     });
+
 
     if (tabName === 'cashier' && this.renderCashierTab) this.renderCashierTab();
     if (tabName === 'cards' && this.renderCardsTab) this.renderCardsTab();
