@@ -36,7 +36,7 @@ const Matcher = {
       return { shop: null, matches: [] };
     }
 
-    // 3. Проверяем по индивидуальным правилам КАЖДОГО банка, куда попадает этот МСС
+    // 3. Проверяем по индивидуальным правилам КАЖДОГО банка + базовые категории "Все покупки"
     const matches = [];
 
     activeCats.forEach(active => {
@@ -44,7 +44,9 @@ const Matcher = {
       if (!bank) return;
 
       const bankMccList = bank.categories[active.category] || [];
-      if (bankMccList.includes(targetMcc)) {
+      const isAllPurchases = active.category.toLowerCase().includes('все покупки');
+
+      if (bankMccList.includes(targetMcc) || isAllPurchases) {
         matches.push({
           bankId: active.bankId,
           bankName: bank.name,
@@ -66,8 +68,8 @@ const Matcher = {
     return { shop: matchedShop, matches };
   },
 
-  // Оптимизатор выбора в начале месяца (исключает пересечения МСС между банками)
-  o  optimizeMonthSelection(offers, defaultLimitPerBank = 4, bankLimitsMap = {}) {
+  // Оптимизатор выбора в начале месяца (учитывает индивидуальный лимит слотов на каждый банк и исключает пересечения МСС)
+  optimizeMonthSelection(offers, defaultLimitPerBank = 4, bankLimitsMap = {}) {
     const rules = Storage.getBankRules();
     const enriched = offers.map(off => {
       const bank = rules[off.bankId];
@@ -75,6 +77,7 @@ const Matcher = {
       return { ...off, mccs };
     });
 
+    // Сортируем предложения от максимального процента к меньшему
     enriched.sort((a, b) => b.percent - a.percent);
 
     const selected = [];
@@ -102,7 +105,6 @@ const Matcher = {
 
     return selected;
   },
-
 
   // Определение названия категории по МСС-коду из справочника банков
   guessCategoryName(mcc) {
