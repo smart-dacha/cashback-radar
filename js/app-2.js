@@ -101,7 +101,7 @@ Object.assign(App, {
       Storage.clearMonth(m);
       this.renderCardsTab();
       this.renderCashierTab();
-      this.renderOptimizerTab();
+      this.();
     }
   },
 
@@ -110,14 +110,14 @@ Object.assign(App, {
     Storage.clearBankMonth(bankId, m);
     this.renderCardsTab();
     this.renderCashierTab();
-    this.renderOptimizerTab();
+    this.();
   },
 
   removeActiveCategory(id) {
     Storage.removeActiveCategory(id);
     this.renderCardsTab();
     this.renderCashierTab();
-    this.renderOptimizerTab();
+    this.();
   },
 
   promptCategoryLimit(id) {
@@ -143,7 +143,7 @@ Object.assign(App, {
     e.target.reset();
     this.renderCardsTab();
     this.renderCashierTab();
-    this.renderOptimizerTab();
+    this.();
   },
   // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
   // js/app-2.js — ЧАСТЬ 2А
@@ -219,7 +219,7 @@ Object.assign(App, {
 
     this.renderCardsTab();
     this.renderCashierTab();
-    this.renderOptimizerTab();
+    this.();
 
     if (mode === 'active') {
       let msg = totalAdded > 0 ? `Добавлено выбранных категорий: ${totalAdded} (${Storage.formatMonthName(lastMonth)}). ` : '';
@@ -256,13 +256,23 @@ Object.assign(App, {
 
     let summaryHtml = '';
     if (allRelevantBanks.size > 0) {
-      const bankSummaries = [...allRelevantBanks].map(bId => {
+            const bankSummaries = [...allRelevantBanks].map(bId => {
         const bank = rules[bId] || { name: bId, color: '#6B7280' };
         const chosen = existingByBank[bId] || [];
-        const lim = this.optimizerBankLimits[bId] || defaultLimit;
-        const left = Math.max(0, lim - chosen.length);
+        const hasOffers = this.optimizerOffers.some(o => o.bankId === bId);
+        const explicitLim = this.optimizerBankLimits[bId];
         const chosenNames = chosen.map(c => `${this.cleanCatName(c.category)} ${c.percent}%`).join(', ');
 
+        if (!hasOffers && !explicitLim) {
+          return [
+            `<div style="font-size:12px; padding:6px 10px; background:#f8fafc; border-left:3px solid ${bank.color}; border-radius:6px; margin-bottom:6px;">`,
+            `<b>${bank.name}:</b> выбрано <b>${chosen.length} кат.</b> (${chosenNames}) — <span style="color:#64748b;">учтены от дублей</span>`,
+            `</div>`
+          ].join('');
+        }
+
+        const lim = explicitLim || defaultLimit;
+        const left = Math.max(0, lim - chosen.length);
         return [
           `<div style="font-size:12px; padding:6px 10px; background:#f8fafc; border-left:3px solid ${bank.color}; border-radius:6px; margin-bottom:6px;">`,
           `<b>${bank.name}:</b> `,
