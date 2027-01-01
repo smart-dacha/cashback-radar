@@ -5,9 +5,14 @@ const AIVision = {
 
   async analyzeScreenshot(file, mode) {
     this.lastErrorDetails = '';
-    if (navigator.onLine) {
+    if (!navigator.onLine) {
+      return await this.fallbackLocalOCR(file);
+    }
+
+    const base64 = await this.fileToBase64(file);
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const base64 = await this.fileToBase64(file);
         const response = await fetch(this.GIGACHAT_PROXY_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -19,13 +24,17 @@ const AIVision = {
         });
 
         const ans = await response.text();
-        console.log('Ответ GigaChat Vision:', response.status, ans);
-
         if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
+          throw new Error(`Сервер вернул HTTP ${response.status}`);
         }
 
-        const data = JSON.parse(ans);
+        // Вырезаем чистый JSON даже если нейросеть добавила текст вокруг
+        const jsonMatch = ans.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) {
+          throw new Error('Нейросеть вернула не JSON');
+        }
+
+        const data = JSON.parse(jsonMatch[0]);
         if (data && Array.isArray(data.items) && data.items.length > 0) {
           const normalizedBankId = (data.bankId === 'tcs' || !data.bankId) ? 'tbank' : data.bankId;
           return {
@@ -43,13 +52,16 @@ const AIVision = {
             }))
           };
         }
+        throw new Error('Пустой список категорий в ответе');
       } catch (e) {
         this.lastErrorDetails = e.message;
-        console.warn('GigaChat Vision ошибка:', e.message);
+        if (attempt === 1) {
+          await new Promise(r => setTimeout(r, 800));
+        }
       }
     }
 
-    return await this.fallbackLocalOCR(file);
+    throw new Error(`Ошибка ИИ (${this.lastErrorDetails}). Попробуйте загрузить этот скрин ещё раз.`);
   },
 
   fileToBase64(file) {
@@ -58,21 +70,21 @@ const AIVision = {
       const url = URL.createObjectURL(file);
       img.onload = () => {
         URL.revokeObjectURL(url);
-        const maxW = 1200;
+        const maxW = 960;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
         canvas.width = 0;
         canvas.height = 0;
         resolve(dataUrl.split(',')[1]);
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
-        reject(new Error('Ошибка декодирования фото на устройстве'));
+        reject(new Error('Не удалось открыть фото на телефоне'));
       };
       img.src = url;
     });
@@ -84,27 +96,13 @@ const AIVision = {
       const url = URL.createObjectURL(file);
       img.onload = () => {
         URL.revokeObjectURL(url);
-        const maxW = 1000;
+        const maxW = 960;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const d = imgData.data;
-        let darkPixels = 0;
-        for (let i = 0; i < d.length; i += 40) {
-          if ((d[i] + d[i + 1] + d[i + 2]) / 3 < 90) darkPixels++;
-        }
-        if (darkPixels > (d.length / 40) * 0.5) {
-          for (let i = 0; i < d.length; i += 4) {
-            d[i] = 255 - d[i];
-            d[i + 1] = 255 - d[i + 1];
-            d[i + 2] = 255 - d[i + 2];
-          }
-          ctx.putImageData(imgData, 0, 0);
-        }
         resolve(canvas);
       };
       img.onerror = () => {
@@ -114,7 +112,7 @@ const AIVision = {
       img.src = url;
     });
   },
-  // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
+  // === СТЫК: СРАЗУ НИЖЕ ИДЁТ ЧАСТЬ 2 ===
   // js/ai-vision.js — ЧАСТЬ 2 из 2
   async fallbackLocalOCR(file) {
     if (!window.Tesseract) {
