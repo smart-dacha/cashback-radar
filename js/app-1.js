@@ -2,13 +2,32 @@
 const App = {
   optimizerOffers: [],
 
+  getCashierElements() {
+    const tab = document.getElementById('tab-cashier');
+    const searchInput = document.getElementById('cashier-search') ||
+      (tab ? tab.querySelector('input[type="text"], input[type="search"], input:not([type])') : null);
+
+    let resContainer = document.getElementById('cashier-result');
+    if (!resContainer && tab) {
+      const favGrid = document.getElementById('favorite-shops-grid');
+      resContainer = document.createElement('div');
+      resContainer.id = 'cashier-result';
+      resContainer.style.marginBottom = '14px';
+      if (favGrid && favGrid.parentNode) {
+        favGrid.parentNode.insertBefore(resContainer, favGrid.parentNode.firstChild);
+      } else {
+        tab.insertBefore(resContainer, tab.firstChild);
+      }
+    }
+    return { tab, searchInput, resContainer };
+  },
+
   init() {
     if (this._initialized) return;
     this._initialized = true;
 
     if (Storage && Storage.init) Storage.init();
 
-    // Надёжно привязываем клики ко всем кнопкам нижнего меню
     document.querySelectorAll('.nav-btn, nav button').forEach(btn => {
       const tab = btn.dataset.tab || (btn.getAttribute('onclick') || '').match(/'([^']+)'/)?.[1];
       if (tab) {
@@ -19,16 +38,20 @@ const App = {
       }
     });
 
-    const searchInput = document.getElementById('cashier-search');
+    const { searchInput } = this.getCashierElements();
     if (searchInput) {
       searchInput.addEventListener('input', (e) => this.triggerCashierQuery(e.target.value));
+      searchInput.addEventListener('keyup', (e) => this.triggerCashierQuery(e.target.value));
     }
 
-    const voiceBtn = document.getElementById('voice-btn');
+    const voiceBtn = document.getElementById('voice-btn') || document.querySelector('#tab-cashier button');
     if (voiceBtn && typeof Voice !== 'undefined') {
-      voiceBtn.addEventListener('click', () => {
+      voiceBtn.addEventListener('click', (e) => {
+        if (voiceBtn.closest('#favorite-shops-grid')) return;
+        e.preventDefault();
         Voice.start((text) => {
-          if (searchInput) searchInput.value = text;
+          const { searchInput: inp } = this.getCashierElements();
+          if (inp) inp.value = text;
           this.triggerCashierQuery(text);
         });
       });
@@ -37,7 +60,7 @@ const App = {
     this.switchTab('cashier');
   },
 
-    switchTab(tabName) {
+  switchTab(tabName) {
     const allTabs = ['cashier', 'cards', 'optimizer', 'shops', 'rules'];
     allTabs.forEach(name => {
       const el = document.getElementById('tab-' + name);
@@ -47,7 +70,7 @@ const App = {
       }
     });
 
-       document.querySelectorAll('.nav-btn, nav button').forEach(btn => {
+    document.querySelectorAll('.nav-btn, nav button').forEach(btn => {
       const btnTab = btn.dataset.tab || (btn.getAttribute('onclick') || '').match(/'([^']+)'/)?.[1];
       const isActive = btnTab === tabName;
       btn.classList.toggle('active', isActive);
@@ -57,21 +80,18 @@ const App = {
       btn.style.color = isActive ? '#2563eb' : '#64748b';
     });
 
-
     if (tabName === 'cashier' && this.renderCashierTab) this.renderCashierTab();
     if (tabName === 'cards' && this.renderCardsTab) this.renderCardsTab();
     if (tabName === 'optimizer' && this.renderOptimizerTab) this.renderOptimizerTab(false);
     if (tabName === 'shops' && this.renderShopsTab) this.renderShopsTab();
     if (tabName === 'rules' && this.renderRulesTab) this.renderRulesTab();
   },
-
   // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
   // js/app-1.js — ЧАСТЬ 2 из 2
   renderCashierTab() {
     const favContainer = document.getElementById('favorite-shops-grid');
     if (!favContainer) return;
 
-    // Баннер напоминания, если в текущем месяце нет активных категорий
     let alertBanner = document.getElementById('month-update-banner');
     if (!alertBanner) {
       alertBanner = document.createElement('div');
@@ -100,7 +120,7 @@ const App = {
         : `<span style="font-size:11px; color:#94a3b8;">МСС ${shop.mcc}</span>`;
 
       return [
-        `<button onclick="App.selectFavoriteShop('${shop.name.replace(/'/g, "\\'")}')" class="bg-white p-3 rounded-2xl border border-slate-200 text-left flex flex-col justify-between gap-2 shadow-sm">`,
+        `<button type="button" onclick="App.selectFavoriteShop('${shop.name.replace(/'/g, "\\'")}')" class="bg-white p-3 rounded-2xl border border-slate-200 text-left flex flex-col justify-between gap-2 shadow-sm">`,
         `<div class="font-bold text-slate-800 text-sm">${shop.name}</div>`,
         `<div>${badgeHtml}</div>`,
         `</button>`
@@ -109,13 +129,13 @@ const App = {
   },
 
   selectFavoriteShop(name) {
-    const searchInput = document.getElementById('cashier-search');
+    const { searchInput } = this.getCashierElements();
     if (searchInput) searchInput.value = name;
     this.triggerCashierQuery(name);
   },
 
   triggerCashierQuery(query) {
-    const resContainer = document.getElementById('cashier-result');
+    const { resContainer } = this.getCashierElements();
     if (!resContainer) return;
 
     const q = String(query || '').trim();
@@ -130,24 +150,34 @@ const App = {
       return;
     }
 
-    if (matches.length === 0) {
+    const validMatches = matches.filter(m => m.percent > 0);
+
+    if (validMatches.length === 0) {
       resContainer.innerHTML = [
         `<div class="bg-slate-800 text-white p-5 rounded-3xl shadow-lg">`,
         `<div class="text-xs opacity-75 uppercase tracking-wider">${shop.name} • МСС ${shop.mcc} (${Matcher.guessCategoryName(shop.mcc)})</div>`,
-        `<div class="text-xl font-extrabold my-1">Нет повышенного кэшбэка</div>`,
-        `<div class="text-sm opacity-80">Оплатите любой базовой картой или добавьте категорию «Все покупки» во вкладке «Мои карты».</div>`,
+        `<div class="text-xl font-extrabold my-1">Нет подходящих категорий (> 0%)</div>`,
+        `<div class="text-sm opacity-80">Добавьте карты во вкладке «Мои карты» или категорию «Все покупки».</div>`,
         `</div>`
       ].join('');
       return;
     }
 
-    const best = matches[0];
-    const others = matches.slice(1);
+    const best = validMatches[0];
+    const others = validMatches.slice(1);
 
     const othersHtml = others.length > 0 ? [
-      `<div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.2);">`,
-      `<div style="font-size:11px; opacity:0.85; margin-bottom:6px;">Запасные варианты:</div>`,
-      others.map(m => `<div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;"><span>${m.bankName} (${m.category})</span><b>${m.percent}%</b></div>`).join(''),
+      `<div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.22);">`,
+      `<div style="font-size:11px; font-weight:700; opacity:0.9; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">Все остальные варианты (${others.length}):</div>`,
+      others.map(m => [
+        `<div style="background:rgba(255,255,255,0.15); border-radius:10px; padding:8px 10px; margin-bottom:6px;">`,
+        `<div style="display:flex; justify-content:space-between; align-items:center; font-size:13px;">`,
+        `<span><b>${m.bankName}</b>${m.cardName ? ` • ${m.cardName}` : ''} — ${m.category}</span>`,
+        `<b style="font-size:15px;">${m.percent}%</b>`,
+        `</div>`,
+        m.note ? `<div style="font-size:11px; opacity:0.9; margin-top:2px;">⚠ ${m.note}</div>` : '',
+        `</div>`
+      ].join('')).join(''),
       `</div>`
     ].join('') : '';
 
@@ -166,7 +196,6 @@ const App = {
   }
 };
 
-// Гарантированный запуск после загрузки всех скриптов
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => App.init());
 } else {
