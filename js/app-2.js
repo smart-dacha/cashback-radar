@@ -50,9 +50,13 @@ Object.assign(App, {
         dl.id = datalistId;
         document.body.appendChild(dl);
       }
-      const bankCats = Object.keys(rules[sel.value]?.categories || {});
-      const allCats = bankCats.length > 0 ? bankCats : ['Супермаркеты', 'Кафе и рестораны', 'Аптеки', 'Такси', 'Топливо', 'Одежда и обувь', 'Все покупки'];
-      dl.innerHTML = allCats.map(c => `<option value="${c}">`).join('');
+            const catsSet = new Set();
+      Object.values(rules).forEach(b => {
+        Object.keys(b.categories || {}).forEach(c => catsSet.add(this.cleanCatName(c)));
+      });
+      Storage.getAllStoredCategories().forEach(c => catsSet.add(this.cleanCatName(c.category)));
+      dl.innerHTML = [...catsSet].filter(Boolean).sort().map(c => `<option value="${c}">`).join('');
+
     };
 
     sel.onchange = updateDatalistAndCustom;
