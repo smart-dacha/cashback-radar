@@ -239,8 +239,13 @@ Object.assign(App, {
         const sel = cleaned.filter(it => it.selected);
         const unsel = cleaned.filter(it => !it.selected);
 
-                if (parsed.slotsLimit > 0) {
-          this.optimizerBankLimits[parsed.bankId] = parsed.slotsLimit;
+               if (parsed.slotsLimit > 0) {
+          const checkedCnt = unsel.length > 0 ? sel.length : 0;
+          // Если на экране выбора уже есть отмеченные галочки (как в Т-Банке или Яндекс Пэй "Выберите ещё 3"),
+          // прибавляем их к лимиту слотов, чтобы осталось выбрать ровно N дополнительных категорий
+          this.optimizerBankLimits[parsed.bankId] = (unsel.length > 0 && checkedCnt > 0)
+            ? parsed.slotsLimit + checkedCnt
+            : parsed.slotsLimit;
         }
 
         if (sel.length > 0) {
