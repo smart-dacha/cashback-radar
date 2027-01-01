@@ -37,10 +37,15 @@ const App = {
     this.switchTab('cashier');
   },
 
-  switchTab(tabName) {
-    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-    const target = document.getElementById('tab-' + tabName);
-    if (target) target.classList.remove('hidden');
+    switchTab(tabName) {
+    const allTabs = ['cashier', 'cards', 'optimizer', 'shops', 'rules'];
+    allTabs.forEach(name => {
+      const el = document.getElementById('tab-' + name);
+      if (el) {
+        el.style.display = (name === tabName) ? 'block' : 'none';
+        el.classList.toggle('hidden', name !== tabName);
+      }
+    });
 
     document.querySelectorAll('.nav-btn, nav button').forEach(btn => {
       const btnTab = btn.dataset.tab || (btn.getAttribute('onclick') || '').match(/'([^']+)'/)?.[1];
@@ -53,6 +58,7 @@ const App = {
     if (tabName === 'shops' && this.renderShopsTab) this.renderShopsTab();
     if (tabName === 'rules' && this.renderRulesTab) this.renderRulesTab();
   },
+
   // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
   // js/app-1.js — ЧАСТЬ 2 из 2
   renderCashierTab() {
