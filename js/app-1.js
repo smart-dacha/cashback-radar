@@ -1,165 +1,162 @@
-﻿// js/app-1.js
+// js/app-1.js — ЧАСТЬ 1 из 2
 const App = {
-  currentTab: 'cashier',
   optimizerOffers: [],
 
   init() {
-    Storage.init();
-    this.bindNavigation();
-    this.renderCashierTab();
-    this.renderCardsTab();
-    this.renderOptimizerTab();
-    this.renderShopsTab();
-    this.renderRulesTab();
-  },
+    if (this._initialized) return;
+    this._initialized = true;
 
-  bindNavigation() {
-    document.querySelectorAll('[data-tab]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const tab = btn.getAttribute('data-tab');
-        this.switchTab(tab);
-      });
-    });
-  },
+    if (Storage && Storage.init) Storage.init();
 
-  switchTab(tabName) {
-    this.currentTab = tabName;
-    document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
-    const activeSec = document.getElementById(`tab-${tabName}`);
-    if (activeSec) activeSec.classList.remove('hidden');
-
-    document.querySelectorAll('[data-tab]').forEach(btn => {
-      if (btn.getAttribute('data-tab') === tabName) {
-        btn.classList.add('text-blue-600', 'font-bold');
-        btn.classList.remove('text-gray-500');
-      } else {
-        btn.classList.remove('text-blue-600', 'font-bold');
-        btn.classList.add('text-gray-500');
+    // Надёжно привязываем клики ко всем кнопкам нижнего меню
+    document.querySelectorAll('.nav-btn, nav button').forEach(btn => {
+      const tab = btn.dataset.tab || (btn.getAttribute('onclick') || '').match(/'([^']+)'/)?.[1];
+      if (tab) {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          this.switchTab(tab);
+        });
       }
     });
 
-    if (tabName === 'cashier') this.renderCashierTab();
-    if (tabName === 'cards') this.renderCardsTab();
-    if (tabName === 'shops') this.renderShopsTab();
-    if (tabName === 'rules') this.renderRulesTab();
+    const searchInput = document.getElementById('cashier-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => this.triggerCashierQuery(e.target.value));
+    }
+
+    const voiceBtn = document.getElementById('voice-btn');
+    if (voiceBtn && typeof Voice !== 'undefined') {
+      voiceBtn.addEventListener('click', () => {
+        Voice.start((text) => {
+          if (searchInput) searchInput.value = text;
+          this.triggerCashierQuery(text);
+        });
+      });
+    }
+
+    this.switchTab('cashier');
   },
 
+  switchTab(tabName) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+    const target = document.getElementById('tab-' + tabName);
+    if (target) target.classList.remove('hidden');
+
+    document.querySelectorAll('.nav-btn, nav button').forEach(btn => {
+      const btnTab = btn.dataset.tab || (btn.getAttribute('onclick') || '').match(/'([^']+)'/)?.[1];
+      btn.classList.toggle('active', btnTab === tabName);
+    });
+
+    if (tabName === 'cashier' && this.renderCashierTab) this.renderCashierTab();
+    if (tabName === 'cards' && this.renderCardsTab) this.renderCardsTab();
+    if (tabName === 'optimizer' && this.renderOptimizerTab) this.renderOptimizerTab(false);
+    if (tabName === 'shops' && this.renderShopsTab) this.renderShopsTab();
+    if (tabName === 'rules' && this.renderRulesTab) this.renderRulesTab();
+  },
+  // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
+  // js/app-1.js — ЧАСТЬ 2 из 2
   renderCashierTab() {
     const favContainer = document.getElementById('favorite-shops-grid');
-    const shops = Storage.getShops().filter(s => s.favorite);
-    
+    if (!favContainer) return;
+
+    // Баннер напоминания, если в текущем месяце нет активных категорий
     let alertBanner = document.getElementById('month-update-banner');
     if (!alertBanner) {
       alertBanner = document.createElement('div');
       alertBanner.id = 'month-update-banner';
       favContainer.parentNode.insertBefore(alertBanner, favContainer);
     }
-    if (Storage.getActiveCategories().length === 0) {
-      alertBanner.innerHTML = `
-        <div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; border-radius:14px; padding:12px 14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
-          <div style="font-size:12px; line-height:1.4;">
-            <b>Актуализируйте категории!</b><br>На ${Storage.formatMonthName(Storage.getCurrentMonthKey())} ещё не выбраны карты.
-          </div>
-          <button onclick="App.switchTab('cards')" style="background:#d97706 !important; color:#fff !important; font-size:12px; padding:8px 12px; white-space:nowrap;">Загрузить</button>
-        </div>
-      `;
+
+    const activeCats = Storage.getActiveCategories();
+    if (activeCats.length === 0) {
+      alertBanner.innerHTML = [
+        `<div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; border-radius:14px; padding:12px 14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:10px;">`,
+        `<div style="font-size:12px; line-height:1.4;"><b>Актуализируйте категории!</b><br>На ${Storage.formatMonthName(Storage.getCurrentMonthKey())} ещё не выбраны карты.</div>`,
+        `<button onclick="App.switchTab('cards')" style="background:#d97706 !important; color:#fff !important; font-size:12px; padding:8px 12px; border-radius:10px; white-space:nowrap;">Загрузить</button>`,
+        `</div>`
+      ].join('');
     } else {
       alertBanner.innerHTML = '';
     }
 
+    const shops = Storage.getAllShops().filter(s => Storage.getFavoriteIds().includes(s.id));
     favContainer.innerHTML = shops.map(shop => {
-      const res = Matcher.findBestCards(shop.name);
-      const best = res.matches[0];
-      const badge = best
-        ? `<span class="px-2 py-0.5 rounded text-xs font-bold" style="background:${best.color};color:${best.textColor}">${best.bankName} ${best.percent}%</span>`
-        : `<span class="px-2 py-0.5 rounded text-xs bg-gray-200 text-gray-600">Базовый 1%</span>`;
+      const { matches } = Matcher.findBestCards(shop.name);
+      const best = matches[0];
+      const badgeHtml = best
+        ? `<span style="background:${best.color}; color:${best.textColor}; font-size:11px; font-weight:800; padding:2px 7px; border-radius:8px;">${best.percent}% ${best.bankName}</span>`
+        : `<span style="font-size:11px; color:#94a3b8;">МСС ${shop.mcc}</span>`;
 
-      return `
-        <button onclick="App.triggerCashierQuery('${shop.name.replace(/'/g, "\\'")}')"
-          class="p-3 bg-white rounded-xl shadow-sm border border-gray-100 text-left flex flex-col justify-between active:scale-95 transition">
-          <div class="font-semibold text-gray-800 text-sm truncate w-full">${shop.name}</div>
-          <div class="mt-2 flex items-center justify-between w-full">
-            ${badge}
-           <span class="text-[10px] text-gray-400">${best ? best.category : Matcher.guessCategoryName(shop.mcc)} (${shop.mcc})</span>
-          </div>
-        </button>
-      `;
+      return [
+        `<button onclick="App.selectFavoriteShop('${shop.name.replace(/'/g, "\\'")}')" class="bg-white p-3 rounded-2xl border border-slate-200 text-left flex flex-col justify-between gap-2 shadow-sm">`,
+        `<div class="font-bold text-slate-800 text-sm">${shop.name}</div>`,
+        `<div>${badgeHtml}</div>`,
+        `</button>`
+      ].join('');
     }).join('');
   },
 
-  triggerCashierQuery(queryText) {
-    const input = document.getElementById('cashier-search-input');
-    input.value = queryText;
-    const result = Matcher.findBestCards(queryText);
-    const resultBox = document.getElementById('cashier-result-card');
-
-    if (!result.shop) {
-      resultBox.style.backgroundColor = '#F3F4F6';
-      resultBox.style.color = '#1F2937';
-      resultBox.innerHTML = `
-        <div class="text-center py-4">
-          <div class="text-lg font-bold">Магазин «${queryText}» не найден</div>
-          <p class="text-sm opacity-75 mt-1">Добавьте его во вкладке «Магазины» с нужным МСС-кодом.</p>
-        </div>
-      `;
-      resultBox.classList.remove('hidden');
-      return;
-    }
-
-    if (result.matches.length === 0) {
-      resultBox.style.backgroundColor = '#1E293B';
-      resultBox.style.color = '#FFFFFF';
-      resultBox.innerHTML = `
-        <div class="text-center py-4">
-          <div class="text-xs uppercase opacity-75">${result.shop.name} • MCC ${result.shop.mcc}</div>
-          <div class="text-2xl font-extrabold mt-1">Повышенного кэшбэка нет</div>
-          <div class="text-sm opacity-80 mt-1">Платите картой с базовым кэшбэком</div>
-        </div>
-      `;
-      resultBox.classList.remove('hidden');
-      return;
-    }
-
-    const best = result.matches[0];
-    const others = result.matches.slice(1);
-
-    resultBox.style.backgroundColor = best.color;
-    resultBox.style.color = best.textColor;
-    resultBox.innerHTML = `
-      <div class="py-2">
-        <div class="flex justify-between items-center text-xs uppercase opacity-80">
-          <span>${result.shop.name} (MCC ${best.mcc})</span>
-          <span>${best.category}</span>
-        </div>
-        <div class="mt-2 flex items-baseline justify-between">
-               <div class="text-2xl font-extrabold tracking-tight my-1">${best.bankName}${best.cardName ? ` • ${best.cardName}` : ''}</div>
-      <div class="text-sm opacity-90">Категория: <b>${best.category}</b></div>
-      ${best.note ? `<div style="margin-top:8px; padding:6px 10px; border-radius:8px; background:rgba(0,0,0,0.18); font-size:12px; font-weight:700;">⚠ ${best.note}</div>` : ''}
-        </div>
-        ${others.length > 0 ? `
-          <div class="mt-3 pt-2 border-t border-black/15 text-xs flex flex-wrap gap-2">
-            <span class="opacity-75">Запасные:</span>
-            ${others.map(o => `<span class="font-semibold">${o.bankName} (${o.percent}%)</span>`).join(' • ')}
-          </div>
-        ` : ''}
-      </div>
-    `;
-    resultBox.classList.remove('hidden');
+  selectFavoriteShop(name) {
+    const searchInput = document.getElementById('cashier-search');
+    if (searchInput) searchInput.value = name;
+    this.triggerCashierQuery(name);
   },
 
-  startVoiceCashier() {
-    const btn = document.getElementById('voice-btn');
-    const status = document.getElementById('voice-status');
-    btn.classList.add('animate-pulse', 'ring-4', 'ring-red-300');
-    status.textContent = 'Слушаю... Назовите магазин';
+  triggerCashierQuery(query) {
+    const resContainer = document.getElementById('cashier-result');
+    if (!resContainer) return;
 
-    VoiceSearch.start(
-      (text) => {
-        status.textContent = `Распознано: «${text}»`;
-        this.triggerCashierQuery(text);
-      },
-      (err) => { status.textContent = `Ошибка: ${err}`; },
-      () => { btn.classList.remove('animate-pulse', 'ring-4', 'ring-red-300'); }
-    );
+    const q = String(query || '').trim();
+    if (!q) {
+      resContainer.innerHTML = '';
+      return;
+    }
+
+    const { shop, matches } = Matcher.findBestCards(q);
+    if (!shop) {
+      resContainer.innerHTML = `<div class="bg-white p-4 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">Магазин «${q}» не найден. Введите 4 цифры МСС или добавьте его во вкладке «Магазины».</div>`;
+      return;
+    }
+
+    if (matches.length === 0) {
+      resContainer.innerHTML = [
+        `<div class="bg-slate-800 text-white p-5 rounded-3xl shadow-lg">`,
+        `<div class="text-xs opacity-75 uppercase tracking-wider">${shop.name} • МСС ${shop.mcc} (${Matcher.guessCategoryName(shop.mcc)})</div>`,
+        `<div class="text-xl font-extrabold my-1">Нет повышенного кэшбэка</div>`,
+        `<div class="text-sm opacity-80">Оплатите любой базовой картой или добавьте категорию «Все покупки» во вкладке «Мои карты».</div>`,
+        `</div>`
+      ].join('');
+      return;
+    }
+
+    const best = matches[0];
+    const others = matches.slice(1);
+
+    const othersHtml = others.length > 0 ? [
+      `<div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.2);">`,
+      `<div style="font-size:11px; opacity:0.85; margin-bottom:6px;">Запасные варианты:</div>`,
+      others.map(m => `<div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;"><span>${m.bankName} (${m.category})</span><b>${m.percent}%</b></div>`).join(''),
+      `</div>`
+    ].join('') : '';
+
+    resContainer.innerHTML = [
+      `<div style="background:${best.color}; color:${best.textColor};" class="p-5 rounded-3xl shadow-lg">`,
+      `<div class="flex justify-between items-start">`,
+      `<div class="text-xs opacity-85 font-semibold">${shop.name} • МСС ${shop.mcc} (${Matcher.guessCategoryName(shop.mcc)})</div>`,
+      `<div class="text-3xl font-black">${best.percent}%</div>`,
+      `</div>`,
+      `<div class="text-2xl font-extrabold tracking-tight my-1">${best.bankName}${best.cardName ? ` • ${best.cardName}` : ''}</div>`,
+      `<div class="text-sm opacity-90">Категория: <b>${best.category}</b>${best.limit > 0 ? ` (лимит ${best.limit} ₽)` : ''}</div>`,
+      best.note ? `<div style="margin-top:8px; padding:6px 10px; border-radius:8px; background:rgba(0,0,0,0.18); font-size:12px; font-weight:700;">⚠ ${best.note}</div>` : '',
+      othersHtml,
+      `</div>`
+    ].join('');
   }
 };
+
+// Гарантированный запуск после загрузки всех скриптов
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => App.init());
+} else {
+  App.init();
+}
