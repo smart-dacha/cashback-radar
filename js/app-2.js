@@ -2,9 +2,14 @@
 Object.assign(App, {
   selectedCardsMonth: null,
   optimizerBankLimits: {},
+  userCheckedOffers: new Set(),
 
   cleanCatName(name) {
     return String(name || '').replace(/^\d+(?:[.,]\d+)?\s*%\s*/, '').trim();
+  },
+
+  getOfferKey(bankId, category) {
+    return `${bankId}::${this.cleanCatName(category).toLowerCase()}`;
   },
 
   getEditingMonth() {
@@ -145,7 +150,7 @@ Object.assign(App, {
     this.renderCashierTab();
     this.renderOptimizerTab();
   },
-  // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
+  // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2А ===
   // js/app-2.js — ЧАСТЬ 2А
   async handleScreenshotUpload(inputEl, mode) {
     const files = Array.from(inputEl.files || []);
@@ -166,17 +171,26 @@ Object.assign(App, {
         const fileMonth = parsed.month || targetMonth;
         lastMonth = fileMonth;
 
-        if (parsed.slotsLimit > 0) {
-          this.optimizerBankLimits[parsed.bankId] = parsed.slotsLimit;
-        }
-
         const cleanedItems = parsed.items.map(it => ({
           ...it,
           category: this.cleanCatName(it.category)
         }));
 
+        const selectedOnly = cleanedItems.filter(it => it.selected);
+        const unselectedOnly = cleanedItems.filter(it => !it.selected);
+
+        // Если это экран выбора (есть невыбранные пункты) и указан лимит N (например, 3 у Т-Банка),
+        // а часть пунктов (например, "1% Все покупки") уже отмечена галочкой — общий лимит = N + отмеченные
+        if (parsed.slotsLimit > 0) {
+          const alreadyCheckedCount = unselectedOnly.length > 0 ? selectedOnly.length : 0;
+          this.optimizerBankLimits[parsed.bankId] = (parsed.slotsLimit <= alreadyCheckedCount)
+            ? parsed.slotsLimit + alreadyCheckedCount
+            : (unselectedOnly.length > 0 && alreadyCheckedCount > 0 && parsed.bankId === 'tbank'
+                ? parsed.slotsLimit + alreadyCheckedCount
+                : parsed.slotsLimit);
+        }
+
         if (mode === 'active') {
-          const selectedOnly = cleanedItems.filter(it => it.selected);
           if (selectedOnly.length > 0) {
             Storage.replaceBankMonthCategories(parsed.bankId, fileMonth, selectedOnly);
             this.selectedCardsMonth = fileMonth;
@@ -186,7 +200,8 @@ Object.assign(App, {
             if (!skippedUnselectedBanks.includes(bName)) skippedUnselectedBanks.push(bName);
           }
         } else {
-          const selectedOnly = cleanedItems.filter(it => it.selected);
+          // Вкладка «Выбор»:
+          // 1) Если на скрине все пункты уже выбраны (как ВТБ/Альфа) — сохраняем их в «Мои карты» как базу для защиты от дублей
           if (selectedOnly.length > 0) {
             const existingInBank = Storage.getCategoriesForMonth(fileMonth).filter(c => c.bankId === parsed.bankId);
             if (existingInBank.length === 0) {
@@ -194,7 +209,9 @@ Object.assign(App, {
             }
           }
 
-          cleanedItems.forEach(item => {
+          // 2) В пул выбора добавляем ТОЛЬКО невыбранные варианты (чтобы ВТБ и Альфа не дублировались снизу)
+          const itemsForPool = unselectedOnly.length > 0 ? unselectedOnly : [];
+          itemsForPool.forEach(item => {
             const exists = this.optimizerOffers.some(
               o => o.bankId === parsed.bankId && o.category.toLowerCase() === item.category.toLowerCase()
             );
@@ -219,7 +236,7 @@ Object.assign(App, {
 
     this.renderCardsTab();
     this.renderCashierTab();
-    this.renderOptimizerTab();
+    this.renderOptimizerTab(true);
 
     if (mode === 'active') {
       let msg = totalAdded > 0 ? `Добавлено выбранных категорий: ${totalAdded} (${Storage.formatMonthName(lastMonth)}). ` : '';
@@ -229,14 +246,14 @@ Object.assign(App, {
       statusEl.textContent = msg || `Ошибка: ${lastError || 'не удалось прочитать'}`;
     } else {
       statusEl.textContent = totalAdded > 0
-        ? `Загружено вариантов для анализа: ${totalAdded}. Нажмите «Рассчитать»!`
-        : (this.optimizerOffers.length > 0 ? 'Новых вариантов не найдено (дубли пропущены).' : `Ошибка: ${lastError || 'не удалось прочитать'}`);
+        ? `Готово! Варианты загружены и рассчитаны автоматически.`
+        : `Скриншоты учтены в расчёте.`;
     }
     inputEl.value = '';
   },
   // === СТЫК 2Б: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2Б ===
   // js/app-2.js — ЧАСТЬ 2Б
-  renderOptimizerTab() {
+  renderOptimizerTab(autoSelectRecommended = false) {
     const poolEl = document.getElementById('opt-offers-pool');
     const rules = Storage.getBankRules();
     const targetMonth = this.getEditingMonth();
@@ -256,14 +273,13 @@ Object.assign(App, {
 
     let summaryHtml = '';
     if (allRelevantBanks.size > 0) {
-            const bankSummaries = [...allRelevantBanks].map(bId => {
+      const bankSummaries = [...allRelevantBanks].map(bId => {
         const bank = rules[bId] || { name: bId, color: '#6B7280' };
         const chosen = existingByBank[bId] || [];
         const hasOffers = this.optimizerOffers.some(o => o.bankId === bId);
-        const explicitLim = this.optimizerBankLimits[bId];
         const chosenNames = chosen.map(c => `${this.cleanCatName(c.category)} ${c.percent}%`).join(', ');
 
-        if (!hasOffers && !explicitLim) {
+        if (!hasOffers) {
           return [
             `<div style="font-size:12px; padding:6px 10px; background:#f8fafc; border-left:3px solid ${bank.color}; border-radius:6px; margin-bottom:6px;">`,
             `<b>${bank.name}:</b> выбрано <b>${chosen.length} кат.</b> (${chosenNames}) — <span style="color:#64748b;">учтены от дублей</span>`,
@@ -271,7 +287,7 @@ Object.assign(App, {
           ].join('');
         }
 
-        const lim = explicitLim || defaultLimit;
+        const lim = this.optimizerBankLimits[bId] || defaultLimit;
         const left = Math.max(0, lim - chosen.length);
         return [
           `<div style="font-size:12px; padding:6px 10px; background:#f8fafc; border-left:3px solid ${bank.color}; border-radius:6px; margin-bottom:6px;">`,
@@ -296,6 +312,7 @@ Object.assign(App, {
     }).join('');
 
     poolEl.innerHTML = summaryHtml + chips;
+    this.runOptimization(autoSelectRecommended);
   },
 
   addOptimizerOffer(e) {
@@ -308,18 +325,33 @@ Object.assign(App, {
     const exists = this.optimizerOffers.some(o => o.bankId === bankId && o.category.toLowerCase() === category.toLowerCase());
     if (!exists) {
       this.optimizerOffers.push({ bankId, category, percent, month: this.getEditingMonth() });
+      this.userCheckedOffers.add(this.getOfferKey(bankId, category));
     }
     e.target.reset();
-    this.renderOptimizerTab();
+    this.renderOptimizerTab(false);
   },
 
   removeOptimizerOffer(idx) {
+    const removed = this.optimizerOffers[idx];
+    if (removed) {
+      this.userCheckedOffers.delete(this.getOfferKey(removed.bankId, removed.category));
+    }
     this.optimizerOffers.splice(idx, 1);
-    this.renderOptimizerTab();
+    this.renderOptimizerTab(false);
   },
 
-  runOptimization() {
-    const defaultLimit = parseInt(document.getElementById('opt-limit').value, 10) || 4;
+  toggleOfferCheck(bankId, category) {
+    const key = this.getOfferKey(bankId, category);
+    if (this.userCheckedOffers.has(key)) {
+      this.userCheckedOffers.delete(key);
+    } else {
+      this.userCheckedOffers.add(key);
+    }
+    this.runOptimization(false);
+  },
+
+  runOptimization(autoSelectRecommended = false) {
+    const defaultLimit = parseInt(document.getElementById('opt-limit')?.value, 10) || 4;
     const targetMonth = this.getEditingMonth();
     const existingCats = Storage.getCategoriesForMonth(targetMonth);
     const evaluated = Matcher.evaluateOffersWithExisting(this.optimizerOffers, existingCats, defaultLimit, this.optimizerBankLimits);
@@ -327,8 +359,17 @@ Object.assign(App, {
     const resEl = document.getElementById('opt-result');
 
     if (evaluated.length === 0) {
-      resEl.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:13px; padding:16px;">Загрузите скриншоты с вариантами категорий выше</div>';
+      resEl.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:13px; padding:16px;">Загрузите скриншоты с вариантами категорий выше — расчёт появится автоматически</div>';
       return;
+    }
+
+    if (autoSelectRecommended) {
+      this.userCheckedOffers.clear();
+      evaluated.forEach(item => {
+        if (item.status === 'recommended') {
+          this.userCheckedOffers.add(this.getOfferKey(item.bankId, item.category));
+        }
+      });
     }
 
     const byBank = {};
@@ -342,24 +383,30 @@ Object.assign(App, {
       const existingInBank = existingCats.filter(c => c.bankId === bankId);
       const lim = this.optimizerBankLimits[bankId] || defaultLimit;
       const leftToPick = Math.max(0, lim - existingInBank.length);
+      const checkedInBankCount = list.filter(i => this.userCheckedOffers.has(this.getOfferKey(i.bankId, i.category))).length;
 
       const alreadyHtml = existingInBank.length > 0
-        ? `<div style="font-size:11px; color:#475569; background:#f1f5f9; padding:6px 8px; border-radius:8px; margin-bottom:8px;">Уже выбрано: <b>${existingInBank.map(c => `${this.cleanCatName(c.category)} ${c.percent}%`).join(', ')}</b>. Осталось выбрать: <b>${leftToPick}</b></div>`
-        : `<div style="font-size:11px; color:#475569; background:#f1f5f9; padding:6px 8px; border-radius:8px; margin-bottom:8px;">Нужно выбрать категорий: <b>${leftToPick}</b></div>`;
+        ? `<div style="font-size:11px; color:#475569; background:#f1f5f9; padding:6px 8px; border-radius:8px; margin-bottom:8px;">Уже выбрано: <b>${existingInBank.map(c => `${this.cleanCatName(c.category)} ${c.percent}%`).join(', ')}</b>. Отмечено сейчас: <b>${checkedInBankCount} из ${leftToPick}</b></div>`
+        : `<div style="font-size:11px; color:#475569; background:#f1f5f9; padding:6px 8px; border-radius:8px; margin-bottom:8px;">Отмечено сейчас: <b>${checkedInBankCount} из ${leftToPick}</b></div>`;
 
       const rows = list.map(i => {
+        const key = this.getOfferKey(i.bankId, i.category);
+        const isChecked = this.userCheckedOffers.has(key);
         const isRec = i.status === 'recommended';
         const isDup = i.status === 'duplicate';
         const badgeColor = isRec ? '#16a34a' : (isDup ? '#d97706' : '#94a3b8');
-        const badgeIcon = isRec ? '✓' : (isDup ? '⚠' : '•');
+        const safeCat = this.cleanCatName(i.category).replace(/'/g, "\\'");
         return [
-          `<div style="padding:7px 0; border-top:1px solid #f1f5f9; opacity:${isRec ? '1' : '0.75'};">`,
+          `<label style="display:block; padding:8px 0; border-top:1px solid #f1f5f9; cursor:pointer;">`,
           `<div style="display:flex; justify-content:space-between; align-items:center; font-size:13px;">`,
-          `<span style="font-weight:${isRec ? '700' : '500'}; color:#0f172a;">${badgeIcon} ${this.cleanCatName(i.category)}</span>`,
-          `<span style="font-weight:800; color:${isRec ? '#16a34a' : '#475569'};">${i.percent}%</span>`,
+          `<span style="display:flex; align-items:center; gap:8px; font-weight:${isChecked ? '700' : '500'}; color:#0f172a;">`,
+          `<input type="checkbox" ${isChecked ? 'checked' : ''} onchange="App.toggleOfferCheck('${i.bankId}', '${safeCat}')" style="width:16px; height:16px; accent-color:#16a34a;" />`,
+          `${this.cleanCatName(i.category)}`,
+          `</span>`,
+          `<span style="font-weight:800; color:${isChecked ? '#16a34a' : '#475569'};">${i.percent}%</span>`,
           `</div>`,
-          `<div style="font-size:11px; color:${badgeColor}; font-weight:600; margin-top:2px;">${i.comment}</div>`,
-          `</div>`
+          `<div style="font-size:11px; color:${badgeColor}; font-weight:600; margin-top:2px; padding-left:24px;">${i.comment}</div>`,
+          `</label>`
         ].join('');
       }).join('');
 
@@ -372,13 +419,13 @@ Object.assign(App, {
       ].join('');
     }).join('');
 
-    const recommendedOnly = evaluated.filter(e => e.status === 'recommended');
-    const applyBtn = recommendedOnly.length > 0
-      ? `<button onclick="App.applyOptimizedSelection()" class="btn-green w-full" style="margin-top:8px;">Добавить рекомендованные (${recommendedOnly.length} шт.) в «Мои карты»</button>`
+    const checkedOffersList = evaluated.filter(e => this.userCheckedOffers.has(this.getOfferKey(e.bankId, e.category)));
+    const applyBtn = checkedOffersList.length > 0
+      ? `<button onclick="App.applyOptimizedSelection()" class="btn-green w-full" style="margin-top:8px;">Добавить выбранные (${checkedOffersList.length} шт.) в «Мои карты»</button>`
       : '';
 
     resEl.innerHTML = cardsHtml + applyBtn;
-    this.lastOptimizedSelection = recommendedOnly;
+    this.lastOptimizedSelection = checkedOffersList;
   },
 
   applyOptimizedSelection() {
@@ -387,9 +434,14 @@ Object.assign(App, {
     this.lastOptimizedSelection.forEach(s => {
       Storage.addActiveCategory(s.bankId, this.cleanCatName(s.category), s.percent, s.limit || 0, targetMonth, s.note || '');
     });
-    alert(`Рекомендованные категории (${this.lastOptimizedSelection.length} шт.) добавлены в «Мои карты» на ${Storage.formatMonthName(targetMonth)}!`);
+    // Убираем добавленные категории из пула невыбранных предложений
+    this.optimizerOffers = this.optimizerOffers.filter(
+      o => !this.userCheckedOffers.has(this.getOfferKey(o.bankId, o.category))
+    );
+    this.userCheckedOffers.clear();
+    alert(`Выбранные категории (${this.lastOptimizedSelection.length} шт.) добавлены в «Мои карты» на ${Storage.formatMonthName(targetMonth)}!`);
     this.renderCardsTab();
     this.renderCashierTab();
-    this.renderOptimizerTab();
+    this.renderOptimizerTab(false);
   }
 });
