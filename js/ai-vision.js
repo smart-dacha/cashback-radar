@@ -214,4 +214,31 @@ const AIVision = {
     }
     return result;
   }
+    async suggestShopDetails(shopName) {
+    const response = await fetch(this.GIGACHAT_PROXY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'shop_lookup', shopName })
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    return {
+      mcc: String(data.mcc || '').replace(/\D/g, '').slice(0, 4),
+      category: String(data.category || '').trim(),
+      aliases: String(data.aliases || '').trim()
+    };
+  },
+
+  async analyzeReceiptsScreenshot(file) {
+    const base64 = await this.fileToBase64(file);
+    const response = await fetch(this.GIGACHAT_PROXY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'receipts', imageBase64: base64, mimeType: 'image/jpeg' })
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    return Array.isArray(data.shops) ? data.shops : [];
+  }
+
 };
