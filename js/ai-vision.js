@@ -1,4 +1,4 @@
-// js/ai-vision.js
+// js/ai-vision.js — ЧАСТЬ 1 из 2
 const AIVision = {
   GIGACHAT_PROXY_URL: 'https://' + 'functions.yandexcloud.net/d4eplorss3n84187u11j',
   lastErrorDetails: '',
@@ -32,7 +32,7 @@ const AIVision = {
             bankId: normalizedBankId,
             cardName: data.cardName || '',
             month: data.month || null,
-            slotsLimit: Number(data.slotsLimit) || 0,
+            remainingSlots: Number(data.remainingSlots ?? data.slotsLimit) || 0,
             items: data.items.map(i => ({
               category: String(i.category).trim(),
               percent: Number(i.percent) || 1,
@@ -58,15 +58,14 @@ const AIVision = {
       const url = URL.createObjectURL(file);
       img.onload = () => {
         URL.revokeObjectURL(url);
-        const maxW = 1000;
+        const maxW = 1200;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-        // Освобождаем память GPU/RAM на мобильных устройствах
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
         canvas.width = 0;
         canvas.height = 0;
         resolve(dataUrl.split(',')[1]);
@@ -115,7 +114,8 @@ const AIVision = {
       img.src = url;
     });
   },
-
+  // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
+  // js/ai-vision.js — ЧАСТЬ 2 из 2
   async fallbackLocalOCR(file) {
     if (!window.Tesseract) {
       await new Promise((resolve, reject) => {
@@ -197,7 +197,7 @@ const AIVision = {
     if (items.length === 0) {
       throw new Error(`Не удалось прочитать (${this.lastErrorDetails || 'пустой текст'})`);
     }
-    return { bankId, month: detectedMonth, slotsLimit: 0, items };
+    return { bankId, month: detectedMonth, remainingSlots: 0, items };
   },
 
   async parseBankRulesText(bankId, rawText) {
@@ -214,7 +214,8 @@ const AIVision = {
     }
     return result;
   },
-    async suggestShopDetails(shopName) {
+
+  async suggestShopDetails(shopName) {
     const response = await fetch(this.GIGACHAT_PROXY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -240,5 +241,4 @@ const AIVision = {
     const data = await response.json();
     return Array.isArray(data.shops) ? data.shops : [];
   }
-
 };
