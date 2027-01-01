@@ -67,7 +67,7 @@ const Matcher = {
   },
 
   // Оптимизатор выбора в начале месяца (исключает пересечения МСС между банками)
-  optimizeMonthSelection(offers, limitPerBank = 4) {
+  o  optimizeMonthSelection(offers, defaultLimitPerBank = 4, bankLimitsMap = {}) {
     const rules = Storage.getBankRules();
     const enriched = offers.map(off => {
       const bank = rules[off.bankId];
@@ -75,7 +75,6 @@ const Matcher = {
       return { ...off, mccs };
     });
 
-    // Сортируем предложения от максимального процента к меньшему
     enriched.sort((a, b) => b.percent - a.percent);
 
     const selected = [];
@@ -83,8 +82,9 @@ const Matcher = {
     const coveredMccs = new Set();
 
     for (const item of enriched) {
+      const limitForThisBank = bankLimitsMap[item.bankId] || defaultLimitPerBank;
       const count = bankCounts[item.bankId] || 0;
-      if (count >= limitPerBank) continue;
+      if (count >= limitForThisBank) continue;
 
       if (item.mccs.length === 0) {
         selected.push(item);
@@ -102,6 +102,7 @@ const Matcher = {
 
     return selected;
   },
+
 
   // Определение названия категории по МСС-коду из справочника банков
   guessCategoryName(mcc) {
