@@ -27,32 +27,23 @@ Object.assign(App, {
     const form = document.querySelector('#tab-shops form');
     if (!form) return;
 
-    const card = form.closest('.card');
-    if (card && !document.getElementById('shops-receipt-import-bar')) {
-      const titleEl = card.querySelector('h2, .font-bold');
-      if (titleEl) {
-        const bar = document.createElement('div');
-        bar.id = 'shops-receipt-import-bar';
-        bar.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;';
-        titleEl.parentNode.insertBefore(bar, titleEl);
-        bar.appendChild(titleEl);
-        titleEl.style.margin = '0';
+    if (!document.getElementById('shops-receipt-import-bar')) {
+      const bar = document.createElement('div');
+      bar.id = 'shops-receipt-import-bar';
+      bar.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;';
+      bar.innerHTML = [
+        `<span style="font-size:13px; font-weight:700; color:#334155;">Новый магазин или импорт</span>`,
+        `<label style="display:inline-flex; align-items:center; gap:4px; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; padding:6px 10px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer;">`,
+        `📸 Из выписки`,
+        `<input type="file" accept="image/*" multiple class="hidden" onchange="App.handleReceiptShopsUpload(this)" />`,
+        `</label>`
+      ].join('');
+      form.parentNode.insertBefore(bar, form);
 
-        const btnWrap = document.createElement('div');
-        btnWrap.innerHTML = [
-          `<label style="display:inline-flex; align-items:center; gap:4px; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; padding:6px 10px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer;">`,
-          `📸 Из выписки`,
-          `<input type="file" accept="image/*" multiple class="hidden" onchange="App.handleReceiptShopsUpload(this)" />`,
-          `</label>`
-        ].join('');
-        bar.appendChild(btnWrap);
-
-        const statusDiv = document.createElement('div');
-        statusDiv.id = 'shops-ai-status';
-        statusDiv.style.cssText = 'font-size:12px; color:#2563eb; font-weight:600; margin-bottom:8px;';
-        form.parentNode.insertBefore(statusDiv, form);
-
-      }
+      const statusDiv = document.createElement('div');
+      statusDiv.id = 'shops-ai-status';
+      statusDiv.style.cssText = 'font-size:12px; color:#2563eb; font-weight:600; margin-bottom:8px;';
+      form.parentNode.insertBefore(statusDiv, form);
     }
 
     const nameInp = document.getElementById('shop-name');
@@ -240,7 +231,8 @@ Object.assign(App, {
 
     this.editingShopId = null;
     e.target.reset();
-    if (document.getElementById('shop-category-custom')) document.getElementById('shop-category-custom').value = '';
+    const catInp = document.getElementById('shop-category-custom');
+    if (catInp) catInp.value = '';
     const submitBtn = e.target.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.textContent = 'Сохранить магазин';
 
@@ -261,15 +253,14 @@ Object.assign(App, {
     this.editingShopId = shop.id;
     document.getElementById('shop-name').value = shop.name;
     document.getElementById('shop-mcc').value = shop.mcc;
-    if (document.getElementById('shop-category-custom')) {
-      document.getElementById('shop-category-custom').value = shop.category || Matcher.guessCategoryName(shop.mcc);
-    }
+    const catInp = document.getElementById('shop-category-custom');
+    if (catInp) catInp.value = shop.category || Matcher.guessCategoryName(shop.mcc);
     document.getElementById('shop-aliases').value = (shop.aliases || []).join(', ');
 
     const form = document.querySelector('#tab-shops form');
-    const submitBtn = form?.querySelector('button[type="submit"]');
+    const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
     if (submitBtn) submitBtn.textContent = 'Сохранить изменения';
-    form?.scrollIntoView({ behavior: 'smooth' });
+    if (form) form.scrollIntoView({ behavior: 'smooth' });
   },
 
   deleteShopItem(shopId) {
@@ -284,7 +275,6 @@ Object.assign(App, {
     const rules = Storage.getBankRules();
     const bank = rules[bankId];
     const listEl = document.getElementById('bank-rules-list');
-
     if (!bank) return;
 
     listEl.innerHTML = Object.entries(bank.categories).map(([cat, mccs]) => [
@@ -304,17 +294,15 @@ Object.assign(App, {
     const parsed = await AIVision.parseBankRulesText(bankId, rawText);
     const entries = Object.entries(parsed);
     if (entries.length === 0) {
-      alert('Не удалось найти МСС-коды в тексте. Укажите строки вида: Категория: 5411, 5499');
+      alert('Не удалось найти МСС-коды в тексте.');
       return;
     }
 
-    entries.forEach(([catName, mccs]) => {
-      Storage.saveBankCategoryRule(bankId, catName, mccs);
-    });
-
+    entries.forEach(([catName, mccs]) => Storage.saveBankCategoryRule(bankId, catName, mccs));
     document.getElementById('rules-import-text').value = '';
     alert(`Обновлено категорий для банка: ${entries.length}`);
     this.renderRulesTab();
     this.renderCashierTab();
   }
 });
+
