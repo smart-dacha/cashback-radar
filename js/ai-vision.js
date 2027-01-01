@@ -241,14 +241,41 @@ const AIVision = {
     return result;
   },
 
+  async getUserCity() {
+    if (this._cachedCity) return this._cachedCity;
+
+    try {
+      const resp = await fetch('https://' + 'ipwho.is/?lang=ru');
+      const data = await resp.json();
+      if (data && data.success !== false && data.city) {
+        this._cachedCity = data.region ? `${data.city} (${data.region})` : data.city;
+        return this._cachedCity;
+      }
+    } catch (e) {}
+
+    try {
+      const resp2 = await fetch('https://' + 'ipapi.co/json/');
+      const data2 = await resp2.json();
+      if (data2 && data2.city) {
+        this._cachedCity = data2.region ? `${data2.city} (${data2.region})` : data2.city;
+        return this._cachedCity;
+      }
+    } catch (e) {}
+
+    return '';
+  },
+
   async suggestShopDetails(shopName) {
+    const city = await this.getUserCity();
     const response = await fetch(this.GIGACHAT_PROXY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'shop_lookup', shopName })
+      body: JSON.stringify({ mode: 'shop_lookup', shopName, city })
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json();
+    const ans = await response.text();
+    const jsonMatch = ans.match(/\{[\s\S]*\}/);
+    const data = JSON.parse(jsonMatch ? jsonMatch[0] : ans);
     return {
       mcc: String(data.mcc || '').replace(/\D/g, '').slice(0, 4),
       category: String(data.category || '').trim(),
@@ -264,7 +291,9 @@ const AIVision = {
       body: JSON.stringify({ mode: 'receipts', imageBase64: base64, mimeType: 'image/jpeg' })
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json();
+    const ans = await response.text();
+    const jsonMatch = ans.match(/\{[\s\S]*\}/);
+    const data = JSON.parse(jsonMatch ? jsonMatch[0] : ans);
     return Array.isArray(data.shops) ? data.shops : [];
   }
 };
