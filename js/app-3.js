@@ -170,10 +170,11 @@ Object.assign(App, {
     this.renderCashierTab();
   },
 
-  renderShopsTab() {
+    renderShopsTab() {
     this.ensureShopFormEnhancements();
-        const listEl = document.getElementById('shops-list') || document.getElementById('custom-shops-list') || document.querySelector('#tab-shops .space-y-2, #tab-shops #shops-container');
+    const listEl = document.getElementById('shops-list') || document.getElementById('custom-shops-list') || document.querySelector('#tab-shops .space-y-2, #tab-shops #shops-container');
     if (!listEl) return;
+
     const query = (document.getElementById('shops-search')?.value || '').trim().toLowerCase();
     const favIds = new Set(Storage.getFavoriteIds());
 
