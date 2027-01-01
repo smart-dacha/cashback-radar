@@ -71,11 +71,6 @@ const DEFAULT_SHOPS = [
   { id: 'spb_nevis', name: 'Аптека Невис / Озерки', mcc: '5912', category: 'Аптеки', aliases: ['невис', 'озерки'], favorite: false },
   { id: 'spb_podorozhnik', name: 'Подорожник / Метро СПб', mcc: '4111', category: 'Транспорт', aliases: ['подорожник', 'метро спб'], favorite: false },
   { id: 'spb_tokyocity', name: 'ТОКИО-CITY / Евразия', mcc: '5812', category: 'Кафе и рестораны', aliases: ['токио сити', 'евразия'], favorite: false },
----
-
-### `data/shops.js` — Часть 2 из 3 (вставить сразу после `=== СТЫК 2 ===` до метки `=== СТЫК 3 ===`)
-
-```javascript
   // data/shops.js — ЧАСТЬ 2 из 3
   // --- КАФЕ, ФАСТФУД И ДОСТАВКА ---
   { id: 'vkusno_tochka', name: 'Вкусно — и точка', mcc: '5814', category: 'Фастфуд', aliases: ['вкусно и точка', 'макдональдс', 'мак'], favorite: true },
