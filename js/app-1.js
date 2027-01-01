@@ -100,7 +100,7 @@ const App = {
     if (tabName === 'rules' && this.renderRulesTab) this.renderRulesTab();
   },
   // === СТЫК: СРАЗУ НИЖЕ ИДЁТ ЧАСТЬ 2 ===
-  // js/app-1.js — ЧАСТЬ 2 из 2
+    // js/app-1.js — ЧАСТЬ 2 из 2
   renderCashierTab() {
     const favContainer = document.getElementById('favorite-shops-grid');
     if (!favContainer) return;
@@ -159,7 +159,17 @@ const App = {
 
     const { shop, matches } = Matcher.findBestCards(q);
     if (!shop) {
-      resContainer.innerHTML = `<div class="bg-white p-4 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">По запросу «${q}» ничего не найдено. Введите магазин, категорию или 4 цифры МСС.</div>`;
+      const safeName = q.replace(/'/g, "\\'");
+      resContainer.innerHTML = [
+        `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:20px; padding:16px; text-align:center;">`,
+        `<div style="font-size:14px; font-weight:700; color:#0f172a; margin-bottom:4px;">Магазин «${q}» не найден</div>`,
+        `<div style="font-size:12px; color:#64748b; margin-bottom:12px;">Определить категорию через ИИ или добавить вручную?</div>`,
+        `<div style="display:flex; gap:8px; justify-content:center;">`,
+        `<button type="button" onclick="App.quickAddShopByAI('${safeName}')" style="background:#7c3aed !important; color:#fff !important; border:none !important; padding:8px 14px; border-radius:10px; font-size:12px; font-weight:700;">✨ Найти через ИИ</button>`,
+        `<button type="button" onclick="App.openShopFormWithName('${safeName}')" style="background:#f1f5f9 !important; color:#334155 !important; border:1px solid #cbd5e1 !important; padding:8px 14px; border-radius:10px; font-size:12px; font-weight:700;">+ Вручную</button>`,
+        `</div>`,
+        `</div>`
+      ].join('');
       return;
     }
 
@@ -211,6 +221,45 @@ const App = {
       othersHtml,
       `</div>`
     ].join('');
+  },
+
+  async quickAddShopByAI(shopName) {
+    const { resContainer } = this.getCashierElements();
+    if (resContainer) {
+      resContainer.innerHTML = `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:20px; padding:16px; text-align:center; font-size:13px; color:#7c3aed; font-weight:600;">✨ ИИ определяет МСС-код для «${shopName}»...</div>`;
+    }
+    try {
+      const res = await AIVision.suggestShopDetails(shopName);
+      if (!res.mcc || res.mcc.length !== 4) throw new Error('МСС не определён');
+
+      const aliases = (res.aliases || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+      if (!aliases.includes(shopName.toLowerCase())) aliases.unshift(shopName.toLowerCase());
+
+      Storage.saveCustomShop({
+        id: 'ai_' + Date.now().toString(36),
+        name: shopName,
+        mcc: res.mcc,
+        category: res.category || Matcher.guessCategoryName(res.mcc),
+        aliases,
+        favorite: true
+      });
+
+      this.renderCashierTab();
+      this.triggerCashierQuery(shopName);
+    } catch (e) {
+      this.openShopFormWithName(shopName);
+    }
+  },
+
+  openShopFormWithName(shopName) {
+    this.switchTab('shops');
+    setTimeout(() => {
+      const { nameInp } = this.getShopFormFields ? this.getShopFormFields() : {};
+      if (nameInp) {
+        nameInp.value = shopName;
+        nameInp.focus();
+      }
+    }, 50);
   }
 };
 
@@ -219,4 +268,5 @@ if (document.readyState === 'loading') {
 } else {
   App.init();
 }
+
 
