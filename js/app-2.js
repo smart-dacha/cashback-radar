@@ -1,4 +1,4 @@
-// js/app-2.js — ЧАСТЬ 1
+// js/app-2.js — ЧАСТЬ 1 из 3
 Object.assign(App, {
   selectedCardsMonth: null,
   optimizerBankLimits: {},
@@ -10,6 +10,66 @@ Object.assign(App, {
 
   getOfferKey(bankId, category) {
     return `${bankId}::${this.cleanCatName(category).toLowerCase()}`;
+  },
+
+  syncBankAndCategorySelectors(selectId, datalistId, customInputId) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const rules = Storage.getBankRules();
+    const prevVal = sel.value;
+
+    sel.innerHTML = Object.entries(rules)
+      .map(([id, b]) => `<option value="${id}">${b.name}</option>`)
+      .join('') + `<option value="__custom__">+ Свой банк...</option>`;
+
+    if (prevVal && (rules[prevVal] || prevVal === '__custom__')) {
+      sel.value = prevVal;
+    }
+
+    const updateDatalistAndCustom = () => {
+      let customInp = document.getElementById(customInputId);
+      if (sel.value === '__custom__') {
+        if (!customInp) {
+          customInp = document.createElement('input');
+          customInp.id = customInputId;
+          customInp.type = 'text';
+          customInp.placeholder = 'Название своего банка';
+          customInp.required = true;
+          customInp.style.cssText = 'width:100%; margin-top:6px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:10px; font-size:13px;';
+          sel.parentNode.insertBefore(customInp, sel.nextSibling);
+        }
+        customInp.style.display = 'block';
+      } else if (customInp) {
+        customInp.style.display = 'none';
+        customInp.required = false;
+      }
+
+      let dl = document.getElementById(datalistId);
+      if (!dl) {
+        dl = document.createElement('datalist');
+        dl.id = datalistId;
+        document.body.appendChild(dl);
+      }
+      const bankCats = Object.keys(rules[sel.value]?.categories || {});
+      const allCats = bankCats.length > 0 ? bankCats : ['Супермаркеты', 'Кафе и рестораны', 'Аптеки', 'Такси', 'Топливо', 'Одежда и обувь', 'Все покупки'];
+      dl.innerHTML = allCats.map(c => `<option value="${c}">`).join('');
+    };
+
+    sel.onchange = updateDatalistAndCustom;
+    updateDatalistAndCustom();
+  },
+
+  resolveSelectedBankId(selectId, customInputId) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return 'tbank';
+    if (sel.value === '__custom__') {
+      const customInp = document.getElementById(customInputId);
+      const newBankId = Storage.addCustomBank(customInp ? customInp.value : '');
+      if (customInp) customInp.value = '';
+      sel.value = newBankId;
+      return newBankId;
+    }
+    return sel.value;
   },
 
   getEditingMonth() {
@@ -44,6 +104,10 @@ Object.assign(App, {
 
     const items = Storage.getCategoriesForMonth(activeMonth);
     const rules = Storage.getBankRules();
+
+    this.syncBankAndCategorySelectors('add-cat-bank', 'cards-cat-datalist', 'add-cat-custom-bank');
+    const addCatInput = document.getElementById('add-cat-name');
+    if (addCatInput) addCatInput.setAttribute('list', 'cards-cat-datalist');
 
     const monthButtonsHtml = sortedMonths.map(mKey => `
       <button onclick="App.setEditingMonth('${mKey}')" style="flex:1; padding:8px 6px; font-size:12px; border-radius:10px; white-space:nowrap; background:${activeMonth === mKey ? '#2563eb' : '#f1f5f9'} !important; color:${activeMonth === mKey ? '#fff' : '#475569'} !important;">
@@ -99,7 +163,8 @@ Object.assign(App, {
       ].join('');
     }).join('');
   },
-
+  // === СТЫК 2: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
+  // js/app-2.js — ЧАСТЬ 2 из 3
   clearSelectedMonth() {
     const m = this.getEditingMonth();
     if (confirm(`Удалить все категории за ${Storage.formatMonthName(m)}?`)) {
@@ -139,7 +204,7 @@ Object.assign(App, {
 
   handleAddActiveCategory(e) {
     e.preventDefault();
-    const bankId = document.getElementById('add-cat-bank').value;
+    const bankId = this.resolveSelectedBankId('add-cat-bank', 'add-cat-custom-bank');
     const category = this.cleanCatName(document.getElementById('add-cat-name').value);
     const percent = parseFloat(document.getElementById('add-cat-percent').value);
     if (!category || !percent) return;
@@ -150,8 +215,7 @@ Object.assign(App, {
     this.renderCashierTab();
     this.renderOptimizerTab(false);
   },
-  // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
-  // js/app-2.js — ЧАСТЬ 2.1
+
   async handleScreenshotUpload(inputEl, mode) {
     const files = Array.from(inputEl.files || []);
     if (files.length === 0) return;
@@ -209,16 +273,15 @@ Object.assign(App, {
     }
     inputEl.value = '';
   },
-
+  // === СТЫК 3: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 3 ===
+  // js/app-2.js — ЧАСТЬ 3 из 3
   renderOptimizerTab(autoSelect = false) {
     const poolEl = document.getElementById('opt-offers-pool');
     const rules = Storage.getBankRules();
-        const optBankSelect = document.getElementById('opt-bank');
-    if (optBankSelect && optBankSelect.options.length === 0) {
-      optBankSelect.innerHTML = Object.entries(rules)
-        .map(([id, b]) => `<option value="${id}">${b.name}</option>`)
-        .join('');
-    }
+
+    this.syncBankAndCategorySelectors('opt-bank', 'opt-cat-datalist', 'opt-custom-bank');
+    const optCatInput = document.getElementById('opt-cat');
+    if (optCatInput) optCatInput.setAttribute('list', 'opt-cat-datalist');
 
     const targetMonth = this.getEditingMonth();
     const existingCats = Storage.getCategoriesForMonth(targetMonth);
@@ -249,11 +312,10 @@ Object.assign(App, {
     poolEl.innerHTML = (summaryHtml ? `<div style="width:100%;margin-bottom:8px;">${summaryHtml}</div>` : '') + chips;
     this.runOptimization(autoSelect);
   },
-  // === СТЫК 2.2: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2.2 ===
-  // js/app-2.js — ЧАСТЬ 2.2
+
   addOptimizerOffer(e) {
     e.preventDefault();
-    const bankId = document.getElementById('opt-bank').value;
+    const bankId = this.resolveSelectedBankId('opt-bank', 'opt-custom-bank');
     const category = this.cleanCatName(document.getElementById('opt-cat').value);
     const percent = parseFloat(document.getElementById('opt-percent').value);
     if (!category || !percent) return;
@@ -329,7 +391,7 @@ Object.assign(App, {
     }).join('');
 
     const checkedList = evaluated.filter(e => this.userCheckedOffers.has(this.getOfferKey(e.bankId, e.category)));
-    const applyBtn = checkedList.length > 0 ? `<button onclick="App.applyOptimizedSelection()" class="btn-green w-full" style="margin-top:8px;">Добавить выбранные (${checkedList.length} шт.) в «Мои карты»</button>` : '';
+    const applyBtn = checkedList.length > 0 ? `<button type="button" onclick="App.applyOptimizedSelection()" class="btn-green w-full" style="margin-top:12px;margin-bottom:80px;">Добавить выбранные (${checkedList.length} шт.) в «Мои карты»</button>` : '';
 
     resEl.innerHTML = cardsHtml + applyBtn;
     this.lastOptimizedSelection = checkedList;
@@ -341,9 +403,9 @@ Object.assign(App, {
     this.lastOptimizedSelection.forEach(s => Storage.addActiveCategory(s.bankId, this.cleanCatName(s.category), s.percent, s.limit || 0, targetMonth, s.note || ''));
     this.optimizerOffers = this.optimizerOffers.filter(o => !this.userCheckedOffers.has(this.getOfferKey(o.bankId, o.category)));
     this.userCheckedOffers.clear();
-    alert(`Выбранные категории (${this.lastOptimizedSelection.length} шт.) добавлены в «Мои карты»!`);
     this.renderCardsTab();
     this.renderCashierTab();
     this.renderOptimizerTab(false);
+    App.switchTab('cards');
   }
 });
