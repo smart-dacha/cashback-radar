@@ -12,10 +12,14 @@ const AIVision = {
     const base64 = await this.fileToBase64(file);
 
     for (let attempt = 1; attempt <= 2; attempt++) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 28000);
+
       try {
         const response = await fetch(this.GIGACHAT_PROXY_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             imageBase64: base64,
             mimeType: 'image/jpeg',
@@ -23,15 +27,15 @@ const AIVision = {
           })
         });
 
+        clearTimeout(timeoutId);
         const ans = await response.text();
         if (!response.ok) {
-          throw new Error(`Сервер вернул HTTP ${response.status}`);
+          throw new Error(`HTTP ${response.status}`);
         }
 
-        // Вырезаем чистый JSON даже если нейросеть добавила текст вокруг
         const jsonMatch = ans.match(/\{[\s\S]*\}/);
         if (!jsonMatch) {
-          throw new Error('Нейросеть вернула не JSON');
+          throw new Error('Ответ ИИ не содержит JSON');
         }
 
         const data = JSON.parse(jsonMatch[0]);
@@ -52,41 +56,64 @@ const AIVision = {
             }))
           };
         }
-        throw new Error('Пустой список категорий в ответе');
+        throw new Error('Пустой список категорий');
       } catch (e) {
-        this.lastErrorDetails = e.message;
+        clearTimeout(timeoutId);
+        this.lastErrorDetails = e.name === 'AbortError' ? 'Таймаут сети (28с)' : e.message;
         if (attempt === 1) {
-          await new Promise(r => setTimeout(r, 800));
+          await new Promise(r => setTimeout(r, 600));
         }
       }
     }
 
-    throw new Error(`Ошибка ИИ (${this.lastErrorDetails}). Попробуйте загрузить этот скрин ещё раз.`);
+    throw new Error(`Не удалось распознать (${this.lastErrorDetails})`);
   },
 
-  fileToBase64(file) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      const url = URL.createObjectURL(file);
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        const maxW = 960;
-        const scale = img.width > maxW ? maxW / img.width : 1;
+  async fileToBase64(file) {
+    const maxW = 800;
+
+    // Быстрый аппаратный путь для Android / современных браузеров
+    if (window.createImageBitmap) {
+      try {
+        const bitmap = await createImageBitmap(file);
+        const scale = bitmap.width > maxW ? maxW / bitmap.width : 1;
         const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
         const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
         canvas.width = 0;
         canvas.height = 0;
-        resolve(dataUrl.split(',')[1]);
+        return dataUrl.split(',')[1];
+      } catch (err) {
+        console.warn('createImageBitmap fallback:', err);
+      }
+    }
+
+    // Резервный путь через FileReader
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          canvas.width = 0;
+          canvas.height = 0;
+          resolve(dataUrl.split(',')[1]);
+        };
+        img.onerror = () => reject(new Error('Ошибка чтения фото'));
+        img.src = reader.result;
       };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error('Не удалось открыть фото на телефоне'));
-      };
-      img.src = url;
+      reader.onerror = () => reject(new Error('Ошибка файла'));
+      reader.readAsDataURL(file);
     });
   },
 
@@ -96,7 +123,7 @@ const AIVision = {
       const url = URL.createObjectURL(file);
       img.onload = () => {
         URL.revokeObjectURL(url);
-        const maxW = 960;
+        const maxW = 800;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
@@ -113,6 +140,7 @@ const AIVision = {
     });
   },
   // === СТЫК: СРАЗУ НИЖЕ ИДЁТ ЧАСТЬ 2 ===
+
   // js/ai-vision.js — ЧАСТЬ 2 из 2
   async fallbackLocalOCR(file) {
     if (!window.Tesseract) {
