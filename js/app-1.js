@@ -22,6 +22,13 @@ const App = {
     return { tab, searchInput, resContainer };
   },
 
+  getVoiceButton() {
+    return document.getElementById('voice-btn') ||
+      Array.from(document.querySelectorAll('#tab-cashier button')).find(
+        b => !b.closest('#favorite-shops-grid') && !b.closest('#month-update-banner') && !b.closest('#cashier-result')
+      );
+  },
+
   init() {
     if (this._initialized) return;
     this._initialized = true;
@@ -44,17 +51,23 @@ const App = {
       searchInput.addEventListener('keyup', (e) => this.triggerCashierQuery(e.target.value));
     }
 
-    const voiceBtn = document.getElementById('voice-btn') || document.querySelector('#tab-cashier button');
-    if (voiceBtn && typeof Voice !== 'undefined') {
-      voiceBtn.addEventListener('click', (e) => {
-        if (voiceBtn.closest('#favorite-shops-grid')) return;
+    const voiceBtn = this.getVoiceButton();
+    if (voiceBtn) {
+      const nextP = voiceBtn.parentNode.querySelector('p, div, span');
+      if (nextP && nextP !== voiceBtn && !nextP.id) nextP.id = 'voice-status-text';
+
+      voiceBtn.onclick = (e) => {
         e.preventDefault();
+        if (typeof Voice === 'undefined') {
+          alert('Модуль голосового ввода не загружен');
+          return;
+        }
         Voice.start((text) => {
           const { searchInput: inp } = this.getCashierElements();
           if (inp) inp.value = text;
           this.triggerCashierQuery(text);
         });
-      });
+      };
     }
 
     this.switchTab('cashier');
@@ -86,7 +99,7 @@ const App = {
     if (tabName === 'shops' && this.renderShopsTab) this.renderShopsTab();
     if (tabName === 'rules' && this.renderRulesTab) this.renderRulesTab();
   },
-  // === СТЫК: СРАЗУ НИЖЕ ВСТАВИТЬ ЧАСТЬ 2 ===
+  // === СТЫК: СРАЗУ НИЖЕ ИДЁТ ЧАСТЬ 2 ===
   // js/app-1.js — ЧАСТЬ 2 из 2
   renderCashierTab() {
     const favContainer = document.getElementById('favorite-shops-grid');
