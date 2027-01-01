@@ -50,7 +50,8 @@ Object.assign(App, {
         const statusDiv = document.createElement('div');
         statusDiv.id = 'shops-ai-status';
         statusDiv.style.cssText = 'font-size:12px; color:#2563eb; font-weight:600; margin-bottom:8px;';
-        bar.parentNode.insertBefore(statusDiv, form);
+        form.parentNode.insertBefore(statusDiv, form);
+
       }
     }
 
