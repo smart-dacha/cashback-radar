@@ -213,6 +213,13 @@ Object.assign(App, {
   renderOptimizerTab(autoSelect = false) {
     const poolEl = document.getElementById('opt-offers-pool');
     const rules = Storage.getBankRules();
+        const optBankSelect = document.getElementById('opt-bank');
+    if (optBankSelect && optBankSelect.options.length === 0) {
+      optBankSelect.innerHTML = Object.entries(rules)
+        .map(([id, b]) => `<option value="${id}">${b.name}</option>`)
+        .join('');
+    }
+
     const targetMonth = this.getEditingMonth();
     const existingCats = Storage.getCategoriesForMonth(targetMonth);
     const defLim = parseInt(document.getElementById('opt-limit')?.value, 10) || 4;
