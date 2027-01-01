@@ -102,9 +102,9 @@ const App = {
     const activeCats = Storage.getActiveCategories();
     if (activeCats.length === 0) {
       alertBanner.innerHTML = [
-        `<div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; border-radius:14px; padding:12px 14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:10px;">`,
+        `<div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:14px; padding:12px 14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:10px;">`,
         `<div style="font-size:12px; line-height:1.4;"><b>Актуализируйте категории!</b><br>На ${Storage.formatMonthName(Storage.getCurrentMonthKey())} ещё не выбраны карты.</div>`,
-        `<button onclick="App.switchTab('cards')" style="background:#d97706 !important; color:#fff !important; font-size:12px; padding:8px 12px; border-radius:10px; white-space:nowrap;">Загрузить</button>`,
+        `<button onclick="App.switchTab('cards')" style="background:#f59e0b !important; color:#fff !important; font-size:12px; padding:8px 12px; border-radius:10px; white-space:nowrap;">Загрузить</button>`,
         `</div>`
       ].join('');
     } else {
@@ -116,7 +116,7 @@ const App = {
       const { matches } = Matcher.findBestCards(shop.name);
       const best = matches[0];
       const badgeHtml = best
-        ? `<span style="background:${best.color}; color:${best.textColor}; font-size:11px; font-weight:800; padding:2px 7px; border-radius:8px;">${best.percent}% ${best.bankName}</span>`
+        ? `<span style="display:inline-flex; align-items:center; gap:5px; background:#f8fafc; border:1px solid #e2e8f0; color:#1e293b; font-size:11px; font-weight:700; padding:3px 8px; border-radius:8px;"><span style="width:7px; height:7px; border-radius:50%; background:${best.color};"></span>${best.percent}% ${best.bankName}</span>`
         : `<span style="font-size:11px; color:#94a3b8;">МСС ${shop.mcc}</span>`;
 
       return [
@@ -146,18 +146,21 @@ const App = {
 
     const { shop, matches } = Matcher.findBestCards(q);
     if (!shop) {
-      resContainer.innerHTML = `<div class="bg-white p-4 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">Магазин «${q}» не найден. Введите 4 цифры МСС или добавьте его во вкладке «Магазины».</div>`;
+      resContainer.innerHTML = `<div class="bg-white p-4 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">По запросу «${q}» ничего не найдено. Введите магазин, категорию или 4 цифры МСС.</div>`;
       return;
     }
 
     const validMatches = matches.filter(m => m.percent > 0);
+    const headerSub = shop.isCategory
+      ? shop.name
+      : `${shop.name} • МСС ${shop.mcc} (${Matcher.guessCategoryName(shop.mcc)})`;
 
     if (validMatches.length === 0) {
       resContainer.innerHTML = [
-        `<div class="bg-slate-800 text-white p-5 rounded-3xl shadow-lg">`,
-        `<div class="text-xs opacity-75 uppercase tracking-wider">${shop.name} • МСС ${shop.mcc} (${Matcher.guessCategoryName(shop.mcc)})</div>`,
-        `<div class="text-xl font-extrabold my-1">Нет подходящих категорий (> 0%)</div>`,
-        `<div class="text-sm opacity-80">Добавьте карты во вкладке «Мои карты» или категорию «Все покупки».</div>`,
+        `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:20px; padding:16px;">`,
+        `<div style="font-size:11px; color:#64748b; font-weight:600;">${headerSub}</div>`,
+        `<div style="font-size:17px; font-weight:800; color:#0f172a; margin:4px 0;">Нет подходящих категорий (> 0%)</div>`,
+        `<div style="font-size:12px; color:#64748b;">Добавьте карты во вкладке «Мои карты» или категорию «Все покупки».</div>`,
         `</div>`
       ].join('');
       return;
@@ -167,29 +170,31 @@ const App = {
     const others = validMatches.slice(1);
 
     const othersHtml = others.length > 0 ? [
-      `<div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.22);">`,
-      `<div style="font-size:11px; font-weight:700; opacity:0.9; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">Все остальные варианты (${others.length}):</div>`,
+      `<div style="margin-top:12px; padding-top:10px; border-top:1px solid #f1f5f9;">`,
+      `<div style="font-size:11px; font-weight:700; color:#64748b; margin-bottom:6px;">Все остальные варианты (${others.length}):</div>`,
       others.map(m => [
-        `<div style="background:rgba(255,255,255,0.15); border-radius:10px; padding:8px 10px; margin-bottom:6px;">`,
-        `<div style="display:flex; justify-content:space-between; align-items:center; font-size:13px;">`,
-        `<span><b>${m.bankName}</b>${m.cardName ? ` • ${m.cardName}` : ''} — ${m.category}</span>`,
-        `<b style="font-size:15px;">${m.percent}%</b>`,
+        `<div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:3px solid ${m.color}; border-radius:10px; padding:8px 10px; margin-bottom:6px;">`,
+        `<div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:#0f172a;">`,
+        `<span><b>${m.bankName}</b>${m.cardName ? ` • ${m.cardName}` : ''} <span style="color:#64748b;">— ${m.category}</span></span>`,
+        `<b style="font-size:14px; color:#0f172a;">${m.percent}%</b>`,
         `</div>`,
-        m.note ? `<div style="font-size:11px; opacity:0.9; margin-top:2px;">⚠ ${m.note}</div>` : '',
+        m.note ? `<div style="font-size:11px; color:#d97706; font-weight:600; margin-top:2px;">⚠ ${m.note}</div>` : '',
         `</div>`
       ].join('')).join(''),
       `</div>`
     ].join('') : '';
 
     resContainer.innerHTML = [
-      `<div style="background:${best.color}; color:${best.textColor};" class="p-5 rounded-3xl shadow-lg">`,
-      `<div class="flex justify-between items-start">`,
-      `<div class="text-xs opacity-85 font-semibold">${shop.name} • МСС ${shop.mcc} (${Matcher.guessCategoryName(shop.mcc)})</div>`,
-      `<div class="text-3xl font-black">${best.percent}%</div>`,
+      `<div style="background:#fff; border:1px solid #e2e8f0; border-top:5px solid ${best.color}; border-radius:20px; padding:16px; box-shadow:0 4px 14px rgba(15,23,42,0.06);">`,
+      `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">`,
+      `<div>`,
+      `<div style="font-size:11px; color:#64748b; font-weight:600;">${headerSub}</div>`,
+      `<div style="font-size:21px; font-weight:900; color:#0f172a; margin:2px 0;">${best.bankName}${best.cardName ? ` • ${best.cardName}` : ''}</div>`,
+      `<div style="font-size:13px; color:#334155;">Категория: <b>${best.category}</b>${best.limit > 0 ? ` <span style="color:#64748b;">(лимит ${best.limit} ₽)</span>` : ''}</div>`,
       `</div>`,
-      `<div class="text-2xl font-extrabold tracking-tight my-1">${best.bankName}${best.cardName ? ` • ${best.cardName}` : ''}</div>`,
-      `<div class="text-sm opacity-90">Категория: <b>${best.category}</b>${best.limit > 0 ? ` (лимит ${best.limit} ₽)` : ''}</div>`,
-      best.note ? `<div style="margin-top:8px; padding:6px 10px; border-radius:8px; background:rgba(0,0,0,0.18); font-size:12px; font-weight:700;">⚠ ${best.note}</div>` : '',
+      `<div style="background:${best.color}; color:${best.textColor}; font-size:22px; font-weight:900; padding:6px 12px; border-radius:14px; white-space:nowrap;">${best.percent}%</div>`,
+      `</div>`,
+      best.note ? `<div style="margin-top:8px; padding:6px 10px; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:12px; font-weight:600;">⚠ ${best.note}</div>` : '',
       othersHtml,
       `</div>`
     ].join('');
@@ -201,3 +206,4 @@ if (document.readyState === 'loading') {
 } else {
   App.init();
 }
+
