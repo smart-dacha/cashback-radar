@@ -213,7 +213,7 @@ const AIVision = {
       }
     }
     return result;
-  }
+  },
     async suggestShopDetails(shopName) {
     const response = await fetch(this.GIGACHAT_PROXY_URL, {
       method: 'POST',
