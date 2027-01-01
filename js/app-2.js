@@ -1,6 +1,7 @@
 // js/app-2.js
 Object.assign(App, {
   selectedCardsMonth: null,
+  optimizerBankLimits: {},
 
   getEditingMonth() {
     if (!this.selectedCardsMonth) {
@@ -152,6 +153,8 @@ Object.assign(App, {
     const targetMonth = this.getEditingMonth();
     let totalAdded = 0;
     let lastMonth = targetMonth;
+    let movedToOptimizer = false;
+    let lastError = '';
 
     for (let i = 0; i < files.length; i++) {
       statusEl.textContent = `Анализ скриншота ${i + 1} из ${files.length}...`;
@@ -159,43 +162,83 @@ Object.assign(App, {
         const parsed = await AIVision.analyzeScreenshot(files[i], mode);
         const fileMonth = parsed.month || targetMonth;
         lastMonth = fileMonth;
-        if (mode === 'active') {
-          Storage.replaceBankMonthCategories(parsed.bankId, fileMonth, parsed.items);
-          this.selectedCardsMonth = fileMonth;
-          this.renderCardsTab();
-          this.renderCashierTab();
-        } else {
-          parsed.items.forEach(item => this.optimizerOffers.push({
-            bankId: parsed.bankId,
-            category: item.category,
-            percent: item.percent
-          }));
-          this.renderOptimizerTab();
+
+        if (parsed.slotsLimit > 0) {
+          this.optimizerBankLimits[parsed.bankId] = parsed.slotsLimit;
         }
-        totalAdded += parsed.items.length;
+
+        if (mode === 'active') {
+          const selectedItems = parsed.items.filter(it => it.selected);
+          const unselectedItems = parsed.items.filter(it => !it.selected);
+
+          // Если загрузили экран выбора, где ни одна повышенная категория ещё не отмечена
+          if (selectedItems.length === 0 || (unselectedItems.length > 0 && selectedItems.every(s => s.percent <= 1))) {
+            parsed.items.forEach(item => {
+              const exists = this.optimizerOffers.some(o => o.bankId === parsed.bankId && o.category.toLowerCase() === item.category.toLowerCase());
+              if (!exists) {
+                this.optimizerOffers.push({ bankId: parsed.bankId, category: item.category, percent: item.percent });
+                totalAdded++;
+              }
+            });
+            movedToOptimizer = true;
+          } else {
+            Storage.replaceBankMonthCategories(parsed.bankId, fileMonth, selectedItems);
+            this.selectedCardsMonth = fileMonth;
+            totalAdded += selectedItems.length;
+          }
+        } else {
+          parsed.items.forEach(item => {
+            const exists = this.optimizerOffers.some(o => o.bankId === parsed.bankId && o.category.toLowerCase() === item.category.toLowerCase());
+            if (!exists) {
+              this.optimizerOffers.push({ bankId: parsed.bankId, category: item.category, percent: item.percent });
+              totalAdded++;
+            }
+          });
+        }
       } catch (err) {
+        lastError = err.message;
         console.warn(`Ошибка файла ${files[i].name}:`, err);
       }
     }
 
-    statusEl.textContent = totalAdded > 0
-      ? `Готово! Обновлено категорий: ${totalAdded} (${Storage.formatMonthName(lastMonth)})`
-      : 'Не удалось прочитать категории. Попробуйте более чёткие скриншоты.';
+    this.renderCardsTab();
+    this.renderCashierTab();
+    this.renderOptimizerTab();
+
+    if (movedToOptimizer) {
+      App.switchTab('optimizer');
+      document.getElementById('opt-ai-status').textContent = `Найдены невыбранные предложения (${totalAdded} кат.) — перенесли во вкладку «Выбор»!`;
+    } else {
+      statusEl.textContent = totalAdded > 0
+        ? `Готово! Добавлено/обновлено категорий: ${totalAdded} (${Storage.formatMonthName(lastMonth)})`
+        : `Ошибка чтения: ${lastError || 'не удалось распознать текст'}`;
+    }
     inputEl.value = '';
   },
 
   renderOptimizerTab() {
     const poolEl = document.getElementById('opt-offers-pool');
     const rules = Storage.getBankRules();
-    poolEl.innerHTML = this.optimizerOffers.map((off, idx) => {
+
+    const limitsHint = Object.entries(this.optimizerBankLimits)
+      .map(([bId, lim]) => `${(rules[bId] ? rules[bId].name : bId)}: макс. ${lim}`)
+      .join(', ');
+
+    const chips = this.optimizerOffers.map((off, idx) => {
       const bank = rules[off.bankId] || { name: off.bankId, color: '#6B7280', textColor: '#FFF' };
-      return `
-        <span style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:99px; font-size:12px; font-weight:700; background:${bank.color}; color:${bank.textColor};">
-          ${bank.name}: ${off.category} ${off.percent}%
-          <button onclick="App.removeOptimizerOffer(${idx})" style="background:none !important; border:none !important; color:inherit !important; padding:0 2px !important; font-weight:800;">✕</button>
-        </span>
-      `;
+      return [
+        `<span style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:99px; font-size:12px; font-weight:700; background:${bank.color}; color:${bank.textColor};">`,
+        `${bank.name}: ${off.category} ${off.percent}%`,
+        `<button onclick="App.removeOptimizerOffer(${idx})" style="background:none !important; border:none !important; color:inherit !important; padding:0 2px !important; font-weight:800;">✕</button>`,
+        `</span>`
+      ].join('');
     }).join('');
+
+    const hintHtml = limitsHint
+      ? `<div style="width:100%; font-size:11px; color:#2563eb; font-weight:700; margin-bottom:6px;">Лимиты со скринов: ${limitsHint}</div>`
+      : '';
+
+    poolEl.innerHTML = hintHtml + chips;
   },
 
   addOptimizerOffer(e) {
@@ -205,7 +248,10 @@ Object.assign(App, {
     const percent = parseFloat(document.getElementById('opt-percent').value);
     if (!category || !percent) return;
 
-    this.optimizerOffers.push({ bankId, category, percent });
+    const exists = this.optimizerOffers.some(o => o.bankId === bankId && o.category.toLowerCase() === category.toLowerCase());
+    if (!exists) {
+      this.optimizerOffers.push({ bankId, category, percent });
+    }
     e.target.reset();
     this.renderOptimizerTab();
   },
@@ -216,8 +262,8 @@ Object.assign(App, {
   },
 
   runOptimization() {
-    const limit = parseInt(document.getElementById('opt-limit').value, 10) || 4;
-    const selected = Matcher.optimizeMonthSelection(this.optimizerOffers, limit);
+    const defaultLimit = parseInt(document.getElementById('opt-limit').value, 10) || 4;
+    const selected = Matcher.optimizeMonthSelection(this.optimizerOffers, defaultLimit, this.optimizerBankLimits);
     const rules = Storage.getBankRules();
     const resEl = document.getElementById('opt-result');
 
@@ -232,16 +278,22 @@ Object.assign(App, {
       byBank[s.bankId].push(s);
     });
 
-       resEl.innerHTML = Object.entries(byBank).map(([bankId, list]) => {
+    const cardsHtml = Object.entries(byBank).map(([bankId, list]) => {
       const bank = rules[bankId] || { name: bankId, color: '#333', textColor: '#FFF' };
+      const lim = this.optimizerBankLimits[bankId] || defaultLimit;
       const rows = list.map(i => `<div style="display:flex; justify-content:space-between; font-size:13px;"><span>✓ ${i.category}</span><span style="font-weight:800;">${i.percent}%</span></div>`).join('');
-      return `
-        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:14px; margin-bottom:10px;">
-          <div style="font-weight:800; font-size:14px; color:${bank.color}; margin-bottom:8px;">${bank.name}</div>
-          <div style="display:flex; flex-direction:column; gap:6px;">${rows}</div>
-        </div>
-      `;
-    }).join('') + `<button onclick="App.applyOptimizedSelection()" class="btn-green w-full" style="margin-top:8px;">Применить этот набор в «Мои карты»</button>`;
+      return [
+        `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:14px; margin-bottom:10px;">`,
+        `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">`,
+        `<span style="font-weight:800; font-size:14px; color:${bank.color};">${bank.name}</span>`,
+        `<span style="font-size:11px; color:#64748b;">выбрано ${list.length} из ${lim}</span>`,
+        `</div>`,
+        `<div style="display:flex; flex-direction:column; gap:6px;">${rows}</div>`,
+        `</div>`
+      ].join('');
+    }).join('');
+
+    resEl.innerHTML = cardsHtml + `<button onclick="App.applyOptimizedSelection()" class="btn-green w-full" style="margin-top:8px;">Применить этот набор в «Мои карты»</button>`;
     this.lastOptimizedSelection = selected;
   },
 
