@@ -1,157 +1,100 @@
-* {
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-}
+* { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: #e2e8f0; color: #0f172a; padding-bottom: 85px; }
+.hidden { display: none !important; }
 
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
-  padding-bottom: 84px;
-}
+/* Центрирование как мобильное приложение даже на ПК */
+header, main, section, nav { max-width: 480px; margin-left: auto; margin-right: auto; }
 
-header {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  padding: 12px 16px;
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
+header { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 14px 18px; position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; }
+header h1 { margin: 0; font-size: 19px; color: #2563eb; font-weight: 800; letter-spacing: -0.3px; }
+header span { font-size: 11px; background: #eff6ff; color: #1d4ed8; padding: 4px 10px; border-radius: 99px; font-weight: 700; }
 
-header h1 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 800;
-  color: #2563eb;
-}
+main, section { background: #f8fafc; min-height: calc(100vh - 54px); padding: 16px; box-shadow: 0 0 25px rgba(0,0,0,0.05); }
 
-#offline-badge {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 9px;
-  border-radius: 99px;
-  background: #d1fae5;
-  color: #047857;
-}
+/* Карточки и формы */
+section > div, form { background: #fff; border-radius: 18px; padding: 16px; box-shadow: 0 2px 8px rgba(15,23,42,0.04); border: 1px solid #f1f5f9; margin-bottom: 14px; }
 
-main,
-section {
-  max-width: 448px;
-  margin: 0 auto;
-  padding: 16px;
-}
+/* Кнопка микрофона */
+#voice-btn { width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #fff; border: none; margin: 4px auto 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(37,99,235,0.35); cursor: pointer; transition: transform 0.15s; }
+#voice-btn:active { transform: scale(0.93); }
+#voice-status { font-size: 13px; color: #64748b; margin-bottom: 10px; }
 
-.hidden {
-  display: none !important;
-}
+/* Поля ввода */
+input, select, textarea { width: 100%; padding: 11px 14px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 12px; font-size: 14px; color: #0f172a; margin-top: 6px; outline: none; transition: border-color 0.15s; }
+input:focus, select:focus, textarea:focus { border-color: #3b82f6; background: #fff; }
 
-.card,
-.bg-white {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  padding: 14px;
-  margin-bottom: 12px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-}
+/* Кнопки */
+button, label.cursor-pointer { background: #2563eb; color: #fff; border: none; padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: opacity 0.15s; }
+button:active { opacity: 0.85; }
 
-/* Кнопки выбора файлов и действия */
-label.cursor-pointer,
-button.bg-blue-600,
-button.bg-slate-800 {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: #eff6ff;
-  color: #2563eb;
-  border: 1px solid #bfdbfe;
-  border-radius: 12px;
-  padding: 7px 12px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
+/* Сетка избранных магазинов */
+#favorite-shops-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: transparent; box-shadow: none; border: none; padding: 0; }
+#favorite-shops-grid button { background: #fff; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 76px; box-shadow: 0 2px 6px rgba(15,23,42,0.03); }
+#favorite-shops-grid button > div:first-child { font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+#favorite-shops-grid button > div:last-child { display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 11px; color: #64748b; }
+#favorite-shops-grid button span:first-child { padding: 3px 8px; border-radius: 8px; font-weight: 800; font-size: 11px; }
 
-#tab-optimizer label.cursor-pointer,
-.btn-green {
-  background: #ecfdf5 !important;
-  color: #047857 !important;
-  border: 1px solid #a7f3d0 !important;
-}
+/* Карточка результата на кассе */
+#cashier-result-card { border-radius: 20px; padding: 20px; margin-bottom: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.12); }
 
-button.btn-green {
-  background: #16a34a !important;
-  color: #ffffff !important;
-  border: none !important;
-  border-radius: 12px;
-  padding: 9px 16px;
-  font-size: 13px;
-  font-weight: 700;
+/* Списки в «Мои карты», «Магазины», «Правила» */
+#active-categories-list, #shops-list, #shops-manage-list, #bank-rules-list, #bank-rules-categories { background: transparent; box-shadow: none; border: none; padding: 0; }
+#active-categories-list > div, #shops-list > div, #shops-manage-list > div, #bank-rules-list > div, #bank-rules-categories > div {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px;
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
 }
-
-button.bg-blue-600 {
-  background: #2563eb !important;
-  color: #ffffff !important;
-  border: none !important;
-}
-
-button.bg-slate-800 {
-  background: #1e293b !important;
-  color: #ffffff !important;
-  border: none !important;
-  width: 100%;
-  padding: 10px;
-}
-
-input,
-select,
-textarea {
-  width: 100%;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 9px 11px;
-  font-size: 13px;
-  background: #ffffff;
-  color: #0f172a;
-  font-family: inherit;
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-  outline: none;
-  border-color: #2563eb;
-}
+#bank-rules-list > div, #bank-rules-categories > div { flex-direction: column; align-items: stretch; }
+#bank-rules-list > div > div:first-child, #bank-rules-categories > div > div:first-child { display: flex; justify-content: space-between; align-items: center; }
 
 /* Нижняя навигация */
-nav {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: #ffffff;
-  border-top: 1px solid #e2e8f0;
+nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-around; padding: 8px 6px; z-index: 20; box-shadow: 0 -2px 10px rgba(0,0,0,0.03); }
+nav button { background: none; color: #64748b; font-size: 12px; padding: 8px 10px; border-radius: 10px; }
+nav button.text-blue-600 { color: #2563eb; font-weight: 800; background: #eff6ff; }
+
+/* Починка читаемости мелких кнопок в списках и формах */
+#active-categories-list button,
+#shops-list button,
+#shops-manage-list button,
+#bank-rules-list button,
+#bank-rules-categories button,
+#opt-offers-pool button,
+form button[type="submit"] {
+  background: #f1f5f9 !important;
+  color: #1e293b !important;
+  border: 1px solid #cbd5e1 !important;
+  padding: 6px 10px !important;
+  font-size: 12px !important;
+}
+
+/* Акцентные цвета для кнопок удаления, избранного и отправки */
+button.text-red-500 { background: #fef2f2 !important; color: #dc2626 !important; border-color: #fecaca !important; }
+button.text-amber-400 { background: #fffbeb !important; color: #f59e0b !important; border-color: #fde68a !important; font-size: 15px !important; }
+button.text-gray-300 { color: #94a3b8 !important; font-size: 15px !important; }
+form button[type="submit"] { background: #0f172a !important; color: #fff !important; border: none !important; padding: 10px 14px !important; }
+.btn-green, button.bg-emerald-600 { background: #059669 !important; color: #fff !important; border: none !important; }
+
+/* Крупный бейдж процента в «Моих картах» */
+#active-categories-list span[style*="background"] {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; height: 44px; border-radius: 12px; font-weight: 800; font-size: 14px;
+}
+
+/* Раздельные плашки для МСС-кодов во вкладке «Правила» */
+#bank-rules-list > div > div:last-child,
+#bank-rules-categories > div > div:last-child {
   display: flex;
-  justify-content: space-around;
-  padding: 10px 0;
-  z-index: 30;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
 }
-
-.nav-btn {
-  background: none;
-  border: none;
+#bank-rules-list span[class*="font-mono"],
+#bank-rules-categories span[class*="font-mono"] {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: monospace;
   font-size: 12px;
-  font-weight: 600;
-  color: #64748b;
-  padding: 4px 8px;
-}
-
-.nav-btn.active {
-  color: #2563eb !important;
-  font-weight: 800 !important;
+  font-weight: 700;
 }
